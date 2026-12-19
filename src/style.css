@@ -48,7 +48,7 @@ rt { font-size: 0.5em; color: var(--teal); font-weight: 500; }
 .brand i { width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 50% 120%, var(--teal) 45%, var(--gold) 47%); }
 .brand b { display: block; color: var(--ivory); font-size: 1.2rem; line-height: 1.2; }
 .brand span { font-size: 0.75rem; color: var(--muted); }
-.page { width: 100%; max-width: 980px; margin: 0 auto; padding: 32px 28px 110px; display: grid; gap: 18px; align-content: start; }
+.page { width: 100%; max-width: 980px; margin: 0 auto; padding: 32px 28px 110px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .page-head p { color: var(--muted); }
 .page-head .btn { white-space: nowrap; }
@@ -243,6 +243,8 @@ kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
   .word { grid-template-columns: 1fr 1fr; gap: 0 10px; }
   .word .en { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
   .waves { width: 50vw; opacity: 0.4; }
+  .words .phrase .word { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .words .phrase .en { grid-area: auto; }
 }
 @media (max-width: 560px) {
   .home-main { grid-template-columns: 1fr; }
@@ -252,6 +254,7 @@ kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
   .skill { grid-template-columns: 96px 1fr 44px; }
 }
 @media (max-width: 430px) {
+  .pill .unit { display: none; }
   .choices { grid-template-columns: 1fr; }
   .choice { min-height: 52px; }
 }

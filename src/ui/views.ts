@@ -64,7 +64,7 @@ export function home(): string {
     : `<section class="card continue">${bands()}<span class="eyebrow">All decks</span><h2>Every word learned</h2>
         <p>Reviews will keep bringing them back.</p><div class="row"><button class="btn gold" data-a="go" data-v="practice">Practice ${icon('next')}</button></div></section>`;
 
-  return `${title('<span lang="ja">こんにちは！</span>', 'What do you feel like learning today?', `<div class="head-side"><span class="pill">${icon('flame')} ${plural(streak, 'day')}</span><button class="icon-btn only-mobile" data-a="go" data-v="stats" aria-label="Statistics">${icon('stats')}</button><button class="icon-btn only-mobile" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div>`)}
+  return `${title('<span lang="ja">こんにちは！</span>', 'What do you feel like learning today?', `<div class="head-side"><span class="pill" role="img" aria-label="${plural(streak, 'day')} in a row">${icon('flame')} ${streak}<span class="unit">${streak === 1 ? 'day' : 'days'}</span></span><button class="icon-btn only-mobile" data-a="go" data-v="stats" aria-label="Statistics">${icon('stats')}</button><button class="icon-btn only-mobile" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div>`)}
     <div class="stats">
       ${stat('clock', dueCount, 'Reviews due', dueCount ? 'due' : '')}
       ${stat('learn', learned(WORDS).length, 'Words learned', '')}
@@ -122,7 +122,7 @@ const wordList = (words: Word[]) =>
   words.length
     ? `<ul class="words">${words
         .map(
-          (w) => `<li class="${selected.has(w.id) ? 'picked' : ''}"><label class="tick"><input type="checkbox" data-pick="${w.id}" ${selected.has(w.id) ? 'checked' : ''} aria-label="Select ${w.en}"></label>
+          (w) => `<li class="${w.pos} ${selected.has(w.id) ? 'picked' : ''}"><label class="tick"><input type="checkbox" data-pick="${w.id}" ${selected.has(w.id) ? 'checked' : ''} aria-label="Select ${w.en}"></label>
         <button class="word" data-a="word" data-v="${w.id}">${wordBlock(w)}<span class="en">${w.en}</span></button>${pips(w)}${saveButton(w)}</li>`,
         )
         .join('')}</ul>`
