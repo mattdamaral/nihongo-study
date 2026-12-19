@@ -35,11 +35,15 @@ interface Session {
   score: number;
   asked: number;
   missed: Set<Word>;
-  /** Set by "I can't listen now": no more listening questions this session. */
+  /** Set by "Can’t listen now": no more listening questions this session. */
   quiet: boolean;
   /** A new listening question still has to play itself. */
   toPlay: boolean;
+  /** When the current question was answered (epoch ms). */
+  answeredAt: number;
 }
+
+const DOUBLE_TAP_MS = 300;
 
 let s: Session | null = null;
 export const hasSession = () => s !== null;
@@ -64,6 +68,7 @@ function begin(cards: Word[], queue: Item[], modes: Mode[] = []) {
     missed: new Set(),
     quiet: false,
     toPlay: false,
+    answeredAt: 0,
   };
   if (!cards.length) ask();
   go('session');
@@ -101,6 +106,7 @@ function grade(right: boolean) {
   const { q, queue, pos } = s!;
   const item = queue[pos]!;
   s!.result = right;
+  s!.answeredAt = Date.now();
   playSound(right ? 'correct' : 'wrong');
   answer(state, q!.word.id, SKILL_OF[q!.mode], right);
   save();
@@ -171,9 +177,12 @@ Object.assign(actions, {
     go('session');
   },
   nextQuestion: () => {
+    // Continue appears where Check was, so a double tap must not skip the result.
+    if (Date.now() - s!.answeredAt < DOUBLE_TAP_MS) return;
     s!.pos++;
     ask();
     go('session');
+    window.scrollTo(0, 0);
   },
   retryMissed: () => startPractice(shuffle([...s!.missed]), s!.modes),
 } satisfies typeof actions);
@@ -220,6 +229,10 @@ const PROMPTS: Record<Mode, string> = {
   dictation: 'Build what you hear',
 };
 
+/**
+ * Answering must not move anything: the result replaces the prompt, Continue takes the place
+ * of the other buttons, and the explanation goes below for whoever wants to scroll to it.
+ */
 function questionView(): string {
   const { q, result } = s!;
   const { word: w, mode } = q!;
@@ -233,9 +246,21 @@ function questionView(): string {
     : `<h1 class="latin">${mode === 'sentence' ? w.sentence!.en : w.en}</h1>`;
   const input = mode === 'sentence' || mode === 'dictation' ? tilesView() : mode === 'type' ? typeView() : choicesView();
   return `${top(s!.queue[s!.pos]!.again ? 'One more try' : 'Practice', s!.pos, s!.queue.length)}
-    <main class="stage"><section class="card question">${big}<p class="prompt">${PROMPTS[mode]}</p>${input}
-      ${done ? '' : '<button class="link" data-a="skip">I don’t know</button>'}${listening && !done ? '<button class="link" data-a="cantListen">I can’t listen right now</button>' : ''}</section>
+    <main class="stage ask"><section class="card question">${big}
+      <p class="prompt ${done ? (result ? 'right' : 'wrong') : ''}" role="status">${done ? (result ? 'Correct' : 'Not quite') : PROMPTS[mode]}</p>${input}
+      ${actionsView(listening)}</section>
       ${done ? feedback() : ''}</main>`;
+}
+
+function actionsView(listening: boolean): string {
+  const { q, built, result } = s!;
+  const tiles = q!.tiles.length;
+  const buttons =
+    result !== null
+      ? `<button class="btn gold wide" data-a="nextQuestion" data-focus>Continue ${icon('next')}</button>`
+      : `${tiles ? `<button class="btn gold wide" data-a="checkTiles" ${built.length === tiles ? '' : 'disabled'}>Check</button>` : ''}
+        <div class="links"><button class="link" data-a="skip">I don’t know</button>${listening ? '<button class="link" data-a="cantListen">Can’t listen now</button>' : ''}</div>`;
+  return `<div class="q-actions ${tiles ? 'tall' : ''}">${buttons}</div>`;
 }
 
 function choicesView(): string {
@@ -255,20 +280,18 @@ function tilesView(): string {
   const tile = (i: number, cls = '') =>
     `<button class="tile ${cls}" lang="ja" data-a="tile" data-v="${i}" ${cls || result !== null ? 'disabled' : ''}>${ruby(q!.tiles[i]!, state.furigana)}</button>`;
   return `<div class="tiles line ${result === null ? '' : result ? 'right' : 'wrong'}">${built.map((i) => tile(i)).join('')}</div>
-    <div class="tiles">${q!.tiles.map((_, i) => tile(i, built.includes(i) ? 'used' : '')).join('')}</div>
-    ${result === null ? `<button class="btn gold wide" data-a="checkTiles" ${built.length === q!.tiles.length ? '' : 'disabled'}>Check</button>` : ''}`;
+    <div class="tiles">${q!.tiles.map((_, i) => tile(i, built.includes(i) ? 'used' : '')).join('')}</div>`;
 }
 
-const typeView = () =>
-  s!.result === null
-    ? `<form class="type"><input data-focus lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Romaji or kana" aria-label="Your answer"><button class="btn gold">Check</button></form>`
-    : `<p class="typed ${s!.result ? 'right' : 'wrong'}"></p>`;
+const typeView = () => {
+  const { result } = s!;
+  const done = result !== null;
+  return `<form class="type"><input class="typed ${done ? (result ? 'right' : 'wrong') : ''}" ${done ? 'readonly' : 'data-focus'} lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Romaji or kana" aria-label="Your answer"><button class="btn gold" ${done ? 'disabled' : ''}>Check</button></form>`;
+};
 
 const feedback = () => {
   const { q, result } = s!;
-  return `<section class="card feedback ${result ? 'right' : 'wrong'}" role="status"><h2>${result ? 'Correct' : 'Not quite'}</h2>
-    <p class="answer">${wordBlock(q!.word)}<span>${q!.word.en}</span>${speakButton(spokenToken(q!.word.jp))}</p>${example(q!.word)}
-    <button class="btn gold wide" data-a="nextQuestion" data-focus>Continue ${icon('next')}</button></section>`;
+  return `<section class="card feedback ${result ? 'right' : 'wrong'}"><p class="answer">${wordBlock(q!.word)}<span>${q!.word.en}</span>${speakButton(spokenToken(q!.word.jp))}</p>${example(q!.word)}</section>`;
 };
 
 function summary(): string {
@@ -288,8 +311,7 @@ export function afterSessionDraw() {
     s!.toPlay = false;
     void say(heard(s!.q!), document.querySelector('.speak.huge'));
   }
-  const typed = document.querySelector('.typed');
-  if (typed) typed.textContent = s!.typed || '–';
+  const typed = document.querySelector<HTMLInputElement>('.typed');
+  if (typed) typed.value = s!.typed;
   document.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });
-  document.querySelector('.feedback')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }

@@ -1,3 +1,4 @@
+html { scrollbar-gutter: stable; }
 :root {
   /* Height of the strip on top of the dev copy */
   --strip: 0px;
@@ -214,7 +215,9 @@ dialog::backdrop { background: #020b13cc; }
 #toast.is-open { transform: translate(-50%, 0); visibility: visible; }
 
 /* Session */
-.session { position: relative; min-height: calc(100dvh - var(--strip)); display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 30%, #0d3048, var(--night) 70%); }
+.session { position: relative; min-height: calc(100dvh - var(--strip)); display: flex; flex-direction: column; }
+/* Fixed, so a page that grows longer doesn't shift the backdrop */
+.session::before { content: ''; position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 30%, #0d3048, var(--night) 70%); }
 .session-top { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; width: 100%; max-width: 860px; margin: 0 auto; padding: 14px 16px; color: var(--muted); }
 .session-top .bar { flex: 1; background: var(--panel-2); }
 .count { font-variant-numeric: tabular-nums; }
@@ -226,10 +229,18 @@ dialog::backdrop { background: #020b13cc; }
 .question { text-align: center; display: grid; gap: 14px; justify-items: center; padding: 26px 20px 14px; }
 .question h1 { font-size: clamp(2rem, 9vw, 3.2rem); line-height: 1.5; overflow-wrap: anywhere; }
 .question h1.latin { font-size: clamp(1.4rem, 5.5vw, 2rem); line-height: 1.3; }
+.stage.ask { margin: 0 auto; padding-top: clamp(8px, 6svh, 64px); }
 .prompt { color: var(--muted); }
+.prompt.right { color: var(--good); font-weight: 700; }
+.prompt.wrong { color: var(--bad); font-weight: 700; }
+.q-actions { display: grid; gap: 14px; align-content: start; width: 100%; min-height: 46px; }
+.q-actions.tall { min-height: 106px; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
+.links .link { min-height: 46px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
-.choice { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--deep); color: var(--ivory); font-weight: 700; }
-.choice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choice { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--deep); color: var(--ivory); font-weight: 700; }
+.choice > span { flex: 1; min-width: 0; padding-right: 20px; text-align: center; overflow-wrap: anywhere; }
+.choice .icon { position: absolute; right: 12px; }
 .choice .jp { font-size: 1.25rem; }
 .choice:hover:not(:disabled) { border-color: var(--gold); }
 .choice.right { background: var(--gold); border-color: var(--gold); color: var(--night); }
@@ -246,17 +257,14 @@ kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
 .tile:hover:not(:disabled) { border-color: var(--gold); }
 .tile.used { opacity: 0.2; }
 .type { display: flex; gap: 10px; width: 100%; }
-.typed { font-size: 1.3rem; font-weight: 700; }
-.typed.right { color: var(--good); }
-.typed.wrong { color: var(--bad); text-decoration: line-through; }
+.typed.right { color: var(--good); border-color: var(--good); }
+.typed.wrong { color: var(--bad); border-color: var(--bad); text-decoration: line-through; }
 .feedback { display: grid; gap: 12px; border-color: var(--good); }
 .feedback.wrong { border-color: var(--bad); }
-.feedback h2 { color: var(--good); }
-.feedback.wrong h2 { color: var(--bad); }
 .answer, .missed li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .answer .jp { font-size: 1.5rem; }
 .missed { list-style: none; padding: 0; display: grid; gap: 6px; }
-.waves { position: absolute; bottom: 0; width: min(34vw, 400px); pointer-events: none; opacity: 0.75; }
+.waves { position: fixed; bottom: 0; width: min(34vw, 400px); pointer-events: none; opacity: 0.75; }
 .waves-left { left: 0; }
 .waves-right { right: 0; transform: scaleX(-1); }
 .w0 { fill: #0e3850; }
