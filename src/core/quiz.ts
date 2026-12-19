@@ -79,6 +79,7 @@ const strict = (text: string) =>
       .replace(/ū/g, 'uu')
       .replace(/ē/g, 'ee')
       .replace(/ō/g, 'ou')
+      .replace(/wo/g, 'o')
       .replace(/[\s'’.,。、-]/g, ''),
   );
 /** Ignores long vowels, so "kohi" is fine for コーヒー. */

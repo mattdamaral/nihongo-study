@@ -76,7 +76,7 @@ export function define(token: string): { en: string; word?: Word } | null {
 }
 
 // A phrase like 寿司を can move around in a sentence; the verb at the end can't.
-const PHRASE_END = new Set(['は', 'が', 'を', 'に', 'で', 'と', '毎日', 'たくさん', '一つ', '二つ']);
+const PHRASE_END = new Set('は が を に で と まで から 毎日 明日 たくさん 一つ 二つ 二枚'.split(' '));
 
 function phrases(list: string[]): string[] {
   const out: string[] = [];

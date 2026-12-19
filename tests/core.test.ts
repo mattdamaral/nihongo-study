@@ -31,6 +31,7 @@ describe('word data', () => {
       }
     }
     expect(Object.keys(GLOSS).filter((g) => !used.has(g))).toEqual([]);
+    expect(WORDS.filter((w) => GLOSS[w.id]).map((w) => w.id)).toEqual([]);
   });
 });
 
@@ -71,6 +72,7 @@ describe('quiz', () => {
     for (const t of ['koohii', 'kohi', 'kōhī', 'コーヒー', 'こーひー']) expect(checkTyped(word('コーヒー'), t), t).toBe(true);
     for (const t of ['食べる', 'たべる', 'Taberu ']) expect(checkTyped(word('食べる'), t), t).toBe(true);
     for (const t of ['konnichiwa', 'こんにちは', 'konnichiha']) expect(checkTyped(word('こんにちは'), t), t).toBe(true);
+    for (const t of ['kore o kudasai', 'kore wo kudasai']) expect(checkTyped(word('これをください'), t), t).toBe(true);
     expect(checkTyped(word('いいえ'), 'ie')).toBe(false);
     expect(checkTyped(word('水'), '')).toBe(false);
     expect(checkTyped(word('水'), 'misu')).toBe(false);
