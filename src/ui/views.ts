@@ -25,6 +25,7 @@ import { playSound } from './sound';
 import { say, speakButton } from './speaker';
 import { canSpeak } from './speech';
 import { startLesson, startPractice } from './session';
+import { talkCard } from './talk';
 
 const LESSON_SIZE = 5;
 
@@ -213,6 +214,10 @@ const tappable = (sentence: string) =>
     .map((t) => `<button class="tok" data-a="define" data-v="${t}" aria-expanded="false">${ruby(t, state.furigana)}</button>`)
     .join('')}。</p>${speakButton(spokenSentence(sentence))}</div><p class="definition" aria-live="polite"></p>`;
 
+/** English text with Japanese in it: marks the Japanese as such, with furigana if it's on. */
+export const mixed = (text: string) =>
+  text.replace(/(?:[ぁ-ヿ一-龯々〜]+(?:\[[^\]]*\])?)+/g, (jp) => `<span class="jp" lang="ja">${ruby(jp, state.furigana)}</span>`);
+
 export const sentenceBox = ({ jp, en }: { jp: string; en: string }, label: string) =>
   `<div class="example" data-sentence><span>${label}</span>${tappable(jp)}${state.romaji ? `<small>${sentenceRomaji(jp)}</small>` : ''}<p>${en}</p></div>`;
 
@@ -256,7 +261,7 @@ function practicePool(): Word[] {
   return setup.modes.size ? words.filter((w) => [...setup.modes].some((m) => canAsk(w, m))) : words;
 }
 
-const toggle = (action: string, value: string | number, on: boolean, label: string, sub = '', disabled = false) =>
+export const toggle = (action: string, value: string | number, on: boolean, label: string, sub = '', disabled = false) =>
   `<button class="opt ${on ? 'on' : ''}" data-a="${action}" data-v="${value}" aria-pressed="${on}" ${disabled ? 'disabled' : ''}><b>${label}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
 
 export function practice(): string {
@@ -274,6 +279,8 @@ export function practice(): string {
     return toggle('source', id, setup.sources.has(id), name, plural(size, 'word'), !size);
   };
   return `${title('Practice', 'Words you’ve learned. The ones you miss come up more often.')}
+    ${talkCard()}
+    <h2>Practice words</h2>
     <section class="card"><h3>What</h3><div class="opts">${lists.map(([id, name]) => source(id, name)).join('')}</div>
       <div class="opts">${DECKS.map((d) => source(d.id, d.name)).join('')}</div>
       <div class="opts">${toggle('includeNew', '', setup.includeNew, 'Include new words', setup.includeNew ? 'On: categories and saved words show everything' : 'Off: only words you’ve learned')}</div></section>
@@ -345,7 +352,7 @@ Object.assign(actions, {
     const d = define(token)!;
     const bare = token.replace('、', '');
     // No link during a session: the word sheet can start another one and lose this one.
-    const link = d.word && !['session', 'grammar-quiz'].includes(route()[0]!);
+    const link = d.word && !['session', 'quiz'].includes(route()[0]!);
     box.innerHTML =
       `<b lang="ja">${ruby(bare)}</b> ${state.romaji ? `<small>${sentenceRomaji(bare)}</small> ` : ''}${d.en}${link ? ` <button class="link" data-a="word" data-v="${d.word!.id}">Open word</button>` : ''}`;
   },

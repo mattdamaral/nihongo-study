@@ -1,5 +1,6 @@
 // Everything the app remembers. Saved to localStorage; no account, no server.
 import { TOPIC_BY_ID } from '../data/grammar';
+import { PATTERN_IDS } from '../data/talk';
 import { WORD_BY_ID, type Word } from '../data/words';
 import { IS_DEV } from './build';
 
@@ -22,6 +23,8 @@ export interface State {
   saved: string[];
   /** Grammar topic → its answered questions (by sentence) → whether the last answer was right. */
   grammar: Record<string, Record<string, boolean>>;
+  /** Conversation pattern → whether the last answer was right. */
+  talk: Record<string, boolean>;
   /** Local day → answers given that day. */
   days: Record<string, number>;
   xp: number;
@@ -51,6 +54,7 @@ export const defaultState = (): State => ({
   words: {},
   saved: [],
   grammar: {},
+  talk: {},
   days: {},
   xp: 0,
   goal: 20,
@@ -83,6 +87,9 @@ export function parseState(raw: unknown): State | null {
   for (const [id, answers] of Object.entries(isObj(raw.grammar) ? raw.grammar : {})) {
     const known = TOPIC_BY_ID.get(id)?.questions.filter((q) => isObj(answers) && typeof answers[q.jp] === 'boolean') ?? [];
     if (known.length) s.grammar[id] = Object.fromEntries(known.map((q) => [q.jp, (answers as Record<string, boolean>)[q.jp]!]));
+  }
+  for (const [id, right] of Object.entries(isObj(raw.talk) ? raw.talk : {})) {
+    if (PATTERN_IDS.has(id) && typeof right === 'boolean') s.talk[id] = right;
   }
   for (const [day, n] of Object.entries(isObj(raw.days) ? raw.days : {})) {
     if (/^\d{4}-\d\d-\d\d$/.test(day) && count(n)) s.days[day] = count(n);
@@ -195,6 +202,11 @@ function countAnswer(s: State, right: boolean, now: number) {
 
 export function answerGrammar(s: State, topic: string, sentence: string, right: boolean, now = Date.now()) {
   (s.grammar[topic] ??= {})[sentence] = right;
+  countAnswer(s, right, now);
+}
+
+export function answerTalk(s: State, pattern: string, right: boolean, now = Date.now()) {
+  s.talk[pattern] = right;
   countAnswer(s, right, now);
 }
 

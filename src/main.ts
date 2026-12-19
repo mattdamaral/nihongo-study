@@ -2,7 +2,8 @@ import './style.css';
 import { IS_DEV, OTHER_VERSION_URL } from './core/build';
 import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
-import { afterGrammarDraw, endGrammarQuiz, grammar, grammarQuiz, hasGrammarQuiz } from './ui/grammar';
+import { grammar } from './ui/grammar';
+import { afterRunDraw, endRun, hasRun, runView } from './ui/run';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
 import { hush } from './ui/speaker';
 import { leaveTour, tourOnHome } from './ui/tour';
@@ -21,10 +22,10 @@ const NAV: [string, string][] = [
   ['stats', 'Statistics'],
   ['settings', 'Settings'],
 ];
-const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, 'grammar-quiz': () => grammar(), practice, reading, library, stats, settings };
+const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, practice, reading, library, stats, settings };
 /** The tab to light up for screens that don't have their own. */
-const TAB_OF: Record<string, string> = { deck: 'learn', voice: 'settings', 'grammar-quiz': 'grammar' };
-const inQuiz = () => hasSession() || hasGrammarQuiz();
+const TAB_OF: Record<string, string> = { deck: 'learn', voice: 'settings' };
+const inQuiz = () => hasSession() || hasRun();
 
 if (IS_DEV) {
   SCREENS.voice = voiceTest;
@@ -43,10 +44,10 @@ onRender(() => {
     afterSessionDraw();
     return;
   }
-  if (page === 'grammar-quiz' && hasGrammarQuiz()) {
-    app.innerHTML = grammarQuiz();
+  if (page === 'quiz' && hasRun()) {
+    app.innerHTML = runView();
     leaveTour();
-    afterGrammarDraw();
+    afterRunDraw();
     return;
   }
   const current = TAB_OF[page] ?? (SCREENS[page] ? page : 'home');
@@ -63,7 +64,7 @@ window.addEventListener('hashchange', () => {
   clearSelection();
   hush();
   if (route()[0] !== 'session') endSession();
-  if (route()[0] !== 'grammar-quiz') endGrammarQuiz();
+  if (route()[0] !== 'quiz') endRun();
   refresh();
   window.scrollTo(0, 0);
 });

@@ -68,7 +68,7 @@ export const sentenceRomaji = (s: string) =>
     .join(' ');
 
 // Written forms a voice could read another way (辛い: karai or tsurai), so it gets the kana instead.
-const AMBIGUOUS = new Set('家 私 何 日本 今日 明日 辛い 開ける 開けます 降ります 入る 入ります'.split(' '));
+const AMBIGUOUS = new Set('家 私 何 何人 日本 今日 明日 昨日 辛い 開ける 開けます 降ります 入る 入ります'.split(' '));
 
 /** What to give the voice for one word or sentence token said on its own. */
 export function spokenToken(markup: string): string {
@@ -84,12 +84,34 @@ export const spokenSentence = (s: string) =>
     .map((t) => (AMBIGUOUS.has(plain(t)) ? kana(t) : plain(t)))
     .join('') + '。';
 
-/** Meaning of one sentence token, for tap-to-define. */
+const ENDINGS: [ending: string, base: string, name: string][] = [
+  ['ませんでした', 'ます', 'Past negative'],
+  ['ました', 'ます', 'Past'],
+  ['ません', 'ます', 'Negative'],
+  ['たくないです', 'ます', '“Don’t want to” form'],
+  ['たいです', 'ます', '“Want to” form'],
+  ['くないです', 'い', 'Negative'],
+];
+
+/** Meaning of one sentence token, for tap-to-define. `word` is the category word it comes from, if any. */
 export function define(token: string): { en: string; word?: Word } | null {
   const text = plain(token).replace('、', '');
   const word = WORD_BY_ID.get(text);
   if (word) return { en: word.en, word };
-  return GLOSS[text] ? { en: GLOSS[text] } : null;
+  const gloss = GLOSS[text];
+  if (gloss) {
+    // “ate (past of 食べます)” → 食べます → “eat (polite form of 食べる)” → 食べる
+    const base = / (?:of|from) ([^\s,:)]+)/.exec(gloss)?.[1];
+    const from = base && define(base)?.word;
+    return { en: gloss, ...(from ? { word: from } : {}) };
+  }
+  for (const [ending, base, name] of ENDINGS) {
+    if (!text.endsWith(ending)) continue;
+    const plainForm = text.slice(0, -ending.length) + base;
+    const d = define(plainForm);
+    if (d) return { ...d, en: `${name} of ${plainForm}: ${d.en.replace(/ \(.*/, '')}` };
+  }
+  return null;
 }
 
 // A phrase like 寿司を can move around in a sentence; the verb at the end can't.

@@ -186,6 +186,21 @@ textarea { margin: 12px 0; resize: vertical; word-break: break-all; }
 .gap.filled rt { color: var(--good); }
 .ghost { visibility: hidden; }
 
+/* Conversation */
+.talk { display: grid; gap: 12px; border-color: var(--ocean); }
+.talk .opts { margin-top: 0; }
+.ask-line { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
+.question .ask-line h1 { font-size: 1.4rem; line-height: 1.9; overflow-wrap: normal; }
+.ask-line h1 span, .choices.long .jp span, .others .jp span, .missed .jp span { display: inline-block; }
+.choices.long { grid-template-columns: 1fr; }
+.choices.long .choice { min-height: 54px; padding: 6px 14px; }
+.choices.long .jp { font-size: 1.05rem; line-height: 1.6; }
+/* Four full sentences need the room */
+.stage.ask:has(.choices.long) { padding-top: clamp(8px, calc(6svh - 37px), 64px); }
+.why { padding: 10px 14px; border-radius: 10px; background: var(--deep); border: 1px solid var(--bad); }
+.others { list-style: none; padding: 0; display: grid; gap: 12px; }
+.others li { display: grid; gap: 2px; }
+
 /* Speaker buttons */
 .speak { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--ocean); background: var(--deep); color: var(--teal); }
 .speak:hover { border-color: var(--teal); color: var(--ivory); }
