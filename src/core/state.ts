@@ -1,5 +1,6 @@
 // Everything the app remembers. Saved to localStorage; no account, no server.
 import { WORD_BY_ID, type Word } from '../data/words';
+import { IS_DEV } from './build';
 
 export type Skill = 'meaning' | 'reading' | 'recall';
 export const SKILLS: readonly Skill[] = ['meaning', 'reading', 'recall'];
@@ -30,7 +31,9 @@ export interface State {
 
 export const GOALS = [10, 20, 40];
 // Same origin as Nihongo Aidoru, so the key must be this app's own.
-const SAVE_KEY = 'nihongo-study:save';
+const LIVE_KEY = 'nihongo-study:save';
+// The dev copy keeps its own save, so testing never touches real progress.
+const SAVE_KEY = IS_DEV ? 'nihongo-study-dev:save' : LIVE_KEY;
 
 /** Days until a word comes back, by box. Box 0 is due right away. */
 export const INTERVALS = [0, 1, 3, 7, 14, 30, 60];
@@ -80,7 +83,9 @@ export function parseState(raw: unknown): State | null {
 
 export function load(): State {
   try {
-    return parseState(JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null')) ?? defaultState();
+    // Until the dev copy has a save, it starts from the live progress.
+    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LIVE_KEY);
+    return parseState(JSON.parse(raw ?? 'null')) ?? defaultState();
   } catch {
     return defaultState();
   }
