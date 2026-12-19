@@ -235,6 +235,7 @@ dialog::backdrop { background: #020b13cc; }
 .prompt.wrong { color: var(--bad); font-weight: 700; }
 .q-actions { display: grid; gap: 14px; align-content: start; width: 100%; min-height: 46px; }
 .q-actions.tall { min-height: 106px; }
+.continue-row { display: flex; align-items: center; gap: 10px; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
 .links .link { min-height: 46px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }

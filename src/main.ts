@@ -3,7 +3,7 @@ import { IS_DEV, OTHER_VERSION_URL } from './core/build';
 import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
-import { stopSpeaking } from './ui/speech';
+import { hush } from './ui/speaker';
 import { fillVoices, voiceTest } from './ui/voicetest';
 import { clearSelection, deckPage, home, learn, library, practice, reading, restoreSearch, settings, stats } from './ui/views';
 
@@ -46,7 +46,7 @@ onRender(() => {
 
 window.addEventListener('hashchange', () => {
   clearSelection();
-  stopSpeaking();
+  hush();
   if (route()[0] !== 'session') endSession();
   refresh();
   window.scrollTo(0, 0);

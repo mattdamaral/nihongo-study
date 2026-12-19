@@ -6,6 +6,9 @@ export const canSpeak = 'speechSynthesis' in window;
 export const japaneseVoices = () =>
   canSpeak ? speechSynthesis.getVoices().filter((v) => /^ja([-_]|$)/i.test(v.lang)) : [];
 
+// Some browsers only start loading voices when first asked, so ask early.
+if (canSpeak) speechSynthesis.getVoices();
+
 export const onVoices = (fn: () => void) => {
   if (canSpeak) speechSynthesis.addEventListener('voiceschanged', fn);
 };

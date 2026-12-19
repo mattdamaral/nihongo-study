@@ -5,8 +5,8 @@ import { assignModes, canAsk, checkTyped, makeQuestion, pickMode, readingLabel, 
 import { answer, introduce, markKnown } from '../core/state';
 import { actions, bar, go, icon, percent, plural, save, state, waves } from './app';
 import { playSound } from './sound';
-import { say, SLOW, speakButton } from './speaker';
-import { japaneseVoices, stopSpeaking } from './speech';
+import { hush, sayAll, SLOW, speakButton, type Line } from './speaker';
+import { japaneseVoices } from './speech';
 import { example, wordBlock } from './views';
 
 interface Item {
@@ -35,10 +35,10 @@ interface Session {
   score: number;
   asked: number;
   missed: Set<Word>;
-  /** Set by "Can’t listen now": no more listening questions this session. */
+  /** Set by "Can’t listen now": no listening questions or automatic speech for the rest of the session. */
   quiet: boolean;
-  /** A new listening question still has to play itself. */
-  toPlay: boolean;
+  /** What just appeared and may need saying aloud once it's drawn. */
+  cue: 'card' | 'question' | 'answer' | null;
   /** When the current question was answered (epoch ms). */
   answeredAt: number;
 }
@@ -67,7 +67,7 @@ function begin(cards: Word[], queue: Item[], modes: Mode[] = []) {
     asked: 0,
     missed: new Set(),
     quiet: false,
-    toPlay: false,
+    cue: 'card',
     answeredAt: 0,
   };
   if (!cards.length) ask();
@@ -93,20 +93,45 @@ function modeFor({ word, mode }: Item): Mode {
 }
 
 function ask() {
-  stopSpeaking();
+  hush();
   const item = s!.queue[s!.pos];
   const q = item ? makeQuestion(item.word, modeFor(item), state) : null;
-  Object.assign(s!, { q, picked: null, built: [], typed: '', result: null, toPlay: !!q && isListening(q.mode) });
+  Object.assign(s!, { q, picked: null, built: [], typed: '', result: null, cue: q && 'question' });
 }
 
-/** What a listening question says. */
-const heard = (q: Question) => (q.mode === 'dictation' ? spokenSentence(q.word.sentence!.jp) : spokenToken(q.word.jp));
+/** The Japanese a question is about: the whole sentence for the sentence-building modes, otherwise the word. */
+const spoken = (q: Question) => (q.tiles.length ? spokenSentence(q.word.sentence!.jp) : spokenToken(q.word.jp));
+
+/** Lets the right/wrong sound finish before the voice starts. */
+const AFTER_CHIME_MS = 350;
+
+/** Says what just came up, at a moment that doesn't give the answer away. */
+function playCue(cue: Session['cue']) {
+  const { q, cards, card, quiet } = s!;
+  const find = (sel: string) => document.querySelector(sel);
+  if (cue === 'question' && isListening(q!.mode)) {
+    void sayAll([{ text: spoken(q!), el: find('.speak.huge') }]);
+    return;
+  }
+  if (!cue || !state.autoplay || quiet || !japaneseVoices().length) return;
+  if (cue === 'card') {
+    const w = cards[card]!;
+    const lines: Line[] = [{ text: spokenToken(w.jp), el: find('.speak.center') }];
+    if (w.sentence) lines.push({ text: spokenSentence(w.sentence.jp), el: find('.example .speak') });
+    void sayAll(lines, { auto: true });
+  } else if (cue === 'question') {
+    if (q!.mode === 'meaning') void sayAll([{ text: spoken(q!), el: find('.question .speak') }], { auto: true });
+  } else if (q!.mode !== 'meaning' && !isListening(q!.mode)) {
+    void sayAll([{ text: spoken(q!), el: find('.q-actions .speak') }], { auto: true, delay: state.sound ? AFTER_CHIME_MS : 0 });
+  }
+}
 
 function grade(right: boolean) {
   const { q, queue, pos } = s!;
   const item = queue[pos]!;
   s!.result = right;
   s!.answeredAt = Date.now();
+  s!.cue = 'answer';
   playSound(right ? 'correct' : 'wrong');
   answer(state, q!.word.id, SKILL_OF[q!.mode], right);
   save();
@@ -123,6 +148,7 @@ function grade(right: boolean) {
 
 function nextCard() {
   s!.card++;
+  s!.cue = 'card';
   if (s!.card >= s!.cards.length) {
     // Easy round first, then a harder one.
     const words = s!.cards.filter((w) => !s!.known.has(w.id));
@@ -136,6 +162,7 @@ function nextCard() {
 Object.assign(actions, {
   prevCard: () => {
     s!.card--;
+    s!.cue = 'card';
     go('session');
   },
   gotIt: () => {
@@ -240,7 +267,7 @@ function questionView(): string {
   const asksJapanese = mode === 'meaning' || mode === 'reading';
   const listening = isListening(mode);
   const big = listening
-    ? `<h1 class="sr-only">Listen</h1><div class="listen">${speakButton(heard(q!), 'huge')}${speakButton(heard(q!), 'slow', SLOW, 'Slow')}</div>`
+    ? `<h1 class="sr-only">Listen</h1><div class="listen">${speakButton(spoken(q!), 'huge')}${speakButton(spoken(q!), 'slow', SLOW, 'Slow')}</div>`
     : asksJapanese
     ? `<h1 lang="ja">${mode === 'meaning' ? ruby(w.jp, state.furigana) : plain(w.jp)}</h1>${mode === 'meaning' ? speakButton(spokenToken(w.jp)) : ''}`
     : `<h1 class="latin">${mode === 'sentence' ? w.sentence!.en : w.en}</h1>`;
@@ -257,7 +284,7 @@ function actionsView(listening: boolean): string {
   const tiles = q!.tiles.length;
   const buttons =
     result !== null
-      ? `<button class="btn gold wide" data-a="nextQuestion" data-focus>Continue ${icon('next')}</button>`
+      ? `<div class="continue-row">${speakButton(spoken(q!))}<button class="btn gold wide" data-a="nextQuestion" data-focus>Continue ${icon('next')}</button></div>`
       : `${tiles ? `<button class="btn gold wide" data-a="checkTiles" ${built.length === tiles ? '' : 'disabled'}>Check</button>` : ''}
         <div class="links"><button class="link" data-a="skip">I don’t know</button>${listening ? '<button class="link" data-a="cantListen">Can’t listen now</button>' : ''}</div>`;
   return `<div class="q-actions ${tiles ? 'tall' : ''}">${buttons}</div>`;
@@ -307,10 +334,9 @@ function summary(): string {
 
 /** After each draw: show the typed text safely and put the keyboard where it's needed. */
 export function afterSessionDraw() {
-  if (s!.toPlay) {
-    s!.toPlay = false;
-    void say(heard(s!.q!), document.querySelector('.speak.huge'));
-  }
+  const { cue } = s!;
+  s!.cue = null;
+  playCue(cue);
   const typed = document.querySelector<HTMLInputElement>('.typed');
   if (typed) typed.value = s!.typed;
   document.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });

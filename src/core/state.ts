@@ -27,6 +27,8 @@ export interface State {
   romaji: boolean;
   /** Play a sound after each answer. */
   sound: boolean;
+  /** Say words and sentences aloud when they come up in lessons and practice. */
+  autoplay: boolean;
 }
 
 export const GOALS = [10, 20, 40];
@@ -49,6 +51,7 @@ export const defaultState = (): State => ({
   furigana: true,
   romaji: true,
   sound: true,
+  autoplay: true,
 });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -78,6 +81,7 @@ export function parseState(raw: unknown): State | null {
   s.furigana = raw.furigana !== false;
   s.romaji = raw.romaji !== false;
   s.sound = raw.sound !== false;
+  s.autoplay = raw.autoplay !== false;
   return s;
 }
 
