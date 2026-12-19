@@ -69,7 +69,7 @@ export const startPractice = (words: Word[], mode: ModeChoice) =>
 function ask() {
   const item = s!.queue[s!.pos];
   const mode: Mode | undefined = item && (item.mode === 'mixed' ? pickMode(item.word, state.words[item.word.id]) : item.mode);
-  Object.assign(s!, { q: item ? makeQuestion(item.word, mode!) : null, picked: null, built: [], typed: '', result: null });
+  Object.assign(s!, { q: item ? makeQuestion(item.word, mode!, state) : null, picked: null, built: [], typed: '', result: null });
 }
 
 function grade(right: boolean) {

@@ -1,7 +1,7 @@
 // Every screen except the lesson/practice session.
 import { DECKS, WORD_BY_ID, WORDS, wordsIn, type Deck, type DeckId, type Word } from '../data/words';
 import { define, hasKanji, plain, ruby, sentenceRomaji, tokens, wordKana, wordRomaji } from '../core/jp';
-import { shuffle, type ModeChoice } from '../core/quiz';
+import { drawWords, questionCount, shuffle, type ModeChoice } from '../core/quiz';
 import { exportCode, importCode, SaveCodeError } from '../core/savecode';
 import {
   accuracy,
@@ -98,7 +98,7 @@ export function deckPage(id: string): string {
   const fresh = nextNew(d.id).length;
   return `${title(d.name, `${learned(words).length} / ${plural(words.length, 'word')} learned. Tick words to study just those.`, `<button class="icon-btn" data-a="go" data-v="learn" aria-label="All decks">${icon('back')}</button>`)}
     <div class="row">${fresh ? `<button class="btn gold" data-a="learnDeck" data-v="${d.id}">Learn next ${fresh} ${icon('next')}</button>` : ''}
-      <button class="btn" data-a="practiceSet" data-v="${d.id}">Practice whole deck</button></div>
+      ${learned(words).length ? `<button class="btn" data-a="practiceSet" data-v="${d.id}">Practice learned words</button>` : ''}</div>
     ${wordList(words)}${selectBar()}`;
 }
 
@@ -230,18 +230,19 @@ const MODES: [ModeChoice, string, string][] = [
   ['type', 'Type it', 'Romaji or kana'],
   ['sentence', 'Build sentences', 'Put the pieces in order'],
 ];
-const setup = { sources: new Set<string>(), mode: 'mixed' as ModeChoice, size: 10 };
+const setup = { sources: new Set<string>(), mode: 'mixed' as ModeChoice, size: 10, includeNew: false };
 
-function wordsFrom(source: string): Word[] {
+/** Words for a practice source. Decks and saved words give only learned ones unless `includeNew` is on. */
+function wordsFrom(source: string, includeNew = false): Word[] {
   if (source === 'due') return due();
   if (source === 'weak') return weak();
-  if (source === 'saved') return savedWords();
   if (source === 'learned') return learned(WORDS);
-  return wordsIn(source as DeckId);
+  const words = source === 'saved' ? savedWords() : wordsIn(source as DeckId);
+  return includeNew ? words : learned(words);
 }
 
 function practicePool(): Word[] {
-  const words = [...new Set([...setup.sources].flatMap(wordsFrom))];
+  const words = [...new Set([...setup.sources].flatMap((id) => wordsFrom(id, setup.includeNew)))];
   return setup.mode === 'sentence' ? words.filter((w) => w.sentence) : words;
 }
 
@@ -255,20 +256,26 @@ export function practice(): string {
     ['saved', 'Saved'],
     ['learned', 'All learned'],
   ];
-  for (const s of setup.sources) if (!wordsFrom(s).length) setup.sources.delete(s);
-  if (!setup.sources.size) setup.sources.add(due().length ? 'due' : 'food');
-  const pool = practicePool();
-  const n = Math.min(setup.size || Infinity, pool.length);
+  for (const s of setup.sources) if (!wordsFrom(s, setup.includeNew).length) setup.sources.delete(s);
+  if (!setup.sources.size) setup.sources.add(due().length ? 'due' : learned(WORDS).length || !setup.includeNew ? 'learned' : 'food');
+  const n = Math.min(setup.size || Infinity, questionCount(state, practicePool()));
   const source = (id: string, name: string) => {
-    const size = wordsFrom(id).length;
+    const size = wordsFrom(id, setup.includeNew).length;
     return toggle('source', id, setup.sources.has(id), name, plural(size, 'word'), !size);
   };
-  return `${title('Practice', 'Review exactly what you want. New words are fine too.')}
+  return `${title('Practice', 'Words you’ve learned. The ones you miss come up more often.')}
     <section class="card"><h3>What</h3><div class="opts">${lists.map(([id, name]) => source(id, name)).join('')}</div>
-      <div class="opts">${DECKS.map((d) => source(d.id, d.name)).join('')}</div></section>
+      <div class="opts">${DECKS.map((d) => source(d.id, d.name)).join('')}</div>
+      <div class="opts">${toggle('includeNew', '', setup.includeNew, 'Include new words', setup.includeNew ? 'On: categories and saved words show everything' : 'Off: only words you’ve learned')}</div></section>
     <section class="card"><h3>How</h3><div class="opts wide">${MODES.map(([m, name, sub]) => toggle('mode', m, setup.mode === m, name, sub)).join('')}</div></section>
     <section class="card"><h3>How many</h3><div class="opts">${[10, 20, 0].map((x) => toggle('size', x, setup.size === x, x ? String(x) : 'All')).join('')}</div></section>
-    <button class="btn gold wide" data-a="startPractice" ${n ? '' : 'disabled'}>${n ? `Start with ${plural(n, 'word')} ${icon('next')}` : 'No words to practice here'}</button>`;
+    ${
+      n
+        ? `<button class="btn gold wide" data-a="startPractice">Start ${plural(n, 'question')} ${icon('next')}</button>`
+        : learned(WORDS).length
+          ? '<button class="btn gold wide" disabled>No words to practice here</button>'
+          : `<button class="btn gold wide" data-a="go" data-v="learn">Learn your first words ${icon('next')}</button>`
+    }`;
 }
 
 Object.assign(actions, {
@@ -284,8 +291,12 @@ Object.assign(actions, {
     setup.size = Number(n);
     refresh();
   },
-  startPractice: () => startPractice(shuffle(practicePool()).slice(0, setup.size || undefined), setup.mode),
-  practiceSet: (id: string) => startPractice(shuffle(wordsFrom(id)), 'mixed'),
+  includeNew: () => {
+    setup.includeNew = !setup.includeNew;
+    refresh();
+  },
+  startPractice: () => startPractice(drawWords(state, practicePool(), setup.size), setup.mode),
+  practiceSet: (id: string) => startPractice(drawWords(state, wordsFrom(id)), 'mixed'),
 } satisfies typeof actions);
 
 // --- Reading: sentences with tap-to-define ---

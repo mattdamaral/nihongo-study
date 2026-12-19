@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GLOSS, WORDS } from '../src/data/words';
 import { define, hasKanji, kana, plain, sameSentence, sentenceRomaji, tokens, toRomaji, wordRomaji } from '../src/core/jp';
-import { checkTyped, makeQuestion, pickMode, readingLabel } from '../src/core/quiz';
+import { checkTyped, drawWords, makeQuestion, questionCount, pickMode, readingLabel } from '../src/core/quiz';
 import { exportCode, importCode } from '../src/core/savecode';
 import { answer, dayStreak, defaultState, introduce, isDue, isWeak, localDay, markKnown, parseState } from '../src/core/state';
 
@@ -58,15 +58,44 @@ describe('quiz', () => {
   it('always has four different options', () => {
     for (const w of WORDS) {
       for (const mode of ['meaning', 'reading', 'recall'] as const) {
-        const q = makeQuestion(w, mode);
+        const q = makeQuestion(w, mode, defaultState());
         expect(q.choices).toContain(w);
         expect(new Set(q.choices.map((c) => readingLabel(q, c))).size).toBe(4);
       }
     }
   });
+  it('uses learned words as wrong options when there are enough', () => {
+    const s = defaultState();
+    const known = ['水', '行く', 'はい', '駅'];
+    for (const id of known) introduce(s, id, NOON);
+    expect(makeQuestion(word('水'), 'meaning', s).choices.map((c) => c.id).sort()).toEqual([...known].sort());
+  });
+  it('draws missed words more often, and weak spots twice', () => {
+    const s = defaultState();
+    const words = WORDS.slice(0, 20);
+    for (const w of words) answer(s, w.id, 'meaning', true, NOON);
+    const missed = words[7]!;
+    answer(s, missed.id, 'meaning', false, NOON);
+    expect(questionCount(s, words)).toBe(21);
+    let hits = 0;
+    let other = 0;
+    for (let i = 0; i < 400; i++) {
+      const drawn = drawWords(s, words, 5);
+      expect(drawn).toHaveLength(5);
+      if (drawn.includes(missed)) hits++;
+      if (drawn.includes(words[3]!)) other++;
+    }
+    expect(hits).toBeGreaterThan(other * 2);
+    for (let i = 0; i < 200; i++) {
+      const all = drawWords(s, words);
+      expect(new Set(all).size).toBe(20);
+      expect(all.filter((w) => w === missed)).toHaveLength(2);
+      expect(all.some((w, k) => w === all[k + 1])).toBe(false);
+    }
+  });
   it('builds sentence tiles out of order, and falls back without a sentence', () => {
-    expect(makeQuestion(word('水'), 'sentence').tiles).toHaveLength(3);
-    expect(makeQuestion(word('こんにちは'), 'sentence').mode).toBe('recall');
+    expect(makeQuestion(word('水'), 'sentence', defaultState()).tiles).toHaveLength(3);
+    expect(makeQuestion(word('こんにちは'), 'sentence', defaultState()).mode).toBe('recall');
   });
   it('checks typed answers in romaji, kana and kanji', () => {
     for (const t of ['koohii', 'kohi', 'kōhī', 'コーヒー', 'こーひー']) expect(checkTyped(word('コーヒー'), t), t).toBe(true);

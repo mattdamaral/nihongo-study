@@ -1,7 +1,7 @@
 // Turns words into questions.
 import { WORDS, type Word } from '../data/words';
 import { hasKanji, plain, sameSentence, toRomaji, tokens, wordKana, wordRomaji } from './jp';
-import { SKILLS, type Skill, type WordStat } from './state';
+import { accuracy, isLearned, isWeak, SKILLS, type Skill, type State, type WordStat } from './state';
 
 export type Mode = 'meaning' | 'recall' | 'reading' | 'type' | 'sentence';
 export type ModeChoice = Mode | 'mixed';
@@ -33,6 +33,33 @@ export function shuffle<T>(items: readonly T[], rng = Math.random): T[] {
   return a;
 }
 
+/** How likely a word is to be drawn: 1 if never missed, up to 7 for one missed every time. */
+export function missWeight(stat: WordStat | undefined): number {
+  if (!stat) return 1;
+  return 1 + (1 - (accuracy([stat]) ?? 1)) * 4 + (stat.lastWrong ? 2 : 0);
+}
+
+/** How many questions `words` can give: one each, plus a second for weak spots. */
+export const questionCount = (s: State, words: Word[]) => words.length + words.filter((w) => isWeak(s, w)).length;
+
+/** Draws up to `size` questions (0 for all). Missed words are likelier to be drawn, and weak spots can come twice. */
+export function drawWords(s: State, words: Word[], size = 0, rng = Math.random): Word[] {
+  const drawn = [...words, ...words.filter((w) => isWeak(s, w))]
+    // Weighted draw without replacement: sort by random^(1/weight), highest first.
+    .map((w) => ({ w, key: rng() ** (1 / missWeight(s.words[w.id])) }))
+    .sort((a, b) => b.key - a.key)
+    .slice(0, size || undefined)
+    .map((x) => x.w);
+  const out = shuffle(drawn, rng);
+  // Keep the two turns of a word apart where there's another word to swap in.
+  for (let i = 1; i < out.length; i++) {
+    if (out[i] !== out[i - 1]) continue;
+    const j = out.findIndex((w, k) => w !== out[i] && out[k - 1] !== out[i] && out[k + 1] !== out[i]);
+    if (j >= 0) [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
 /** Sentences shorter than this are no puzzle. */
 const MIN_TILES = 3;
 export const canBuild = (w: Word) => !!w.sentence && tokens(w.sentence.jp).length >= MIN_TILES;
@@ -51,7 +78,7 @@ export function pickMode(w: Word, stat: WordStat | undefined, rng = Math.random)
   return options[Math.floor(rng() * options.length)]!;
 }
 
-export function makeQuestion(word: Word, wanted: Mode, rng = Math.random): Question {
+export function makeQuestion(word: Word, wanted: Mode, s: State, rng = Math.random): Question {
   const mode = wanted === 'sentence' && !canBuild(word) ? 'recall' : wanted;
   const q: Question = { word, mode, choices: [], tiles: [] };
   if (mode === 'sentence') {
@@ -59,9 +86,10 @@ export function makeQuestion(word: Word, wanted: Mode, rng = Math.random): Quest
     do q.tiles = shuffle(answer, rng);
     while (sameSentence(q.tiles.map(plain), answer.map(plain)));
   } else if (mode !== 'type') {
-    // Wrong options come from the same deck, then words of the same kind, then anywhere.
+    // Wrong options are words already learned when there are enough of them.
+    // Within that: the same deck first, then words of the same kind, then anywhere.
     const others = shuffle(WORDS.filter((w) => w.id !== word.id), rng);
-    const near = (w: Word) => (w.deck === word.deck ? 0 : w.pos === word.pos ? 1 : 2);
+    const near = (w: Word) => (isLearned(s, w) ? 0 : 3) + (w.deck === word.deck ? 0 : w.pos === word.pos ? 1 : 2);
     q.choices = shuffle([word, ...others.sort((a, b) => near(a) - near(b)).slice(0, 3)], rng);
   }
   return q;
