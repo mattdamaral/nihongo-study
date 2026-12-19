@@ -1,4 +1,5 @@
-// Turns words into questions.
+// Turns words and grammar lessons into questions.
+import { TOPICS } from '../data/grammar';
 import { WORDS, type Word } from '../data/words';
 import { hasKanji, plain, sameSentence, toRomaji, tokens, wordKana, wordRomaji } from './jp';
 import { accuracy, isLearned, isWeak, SKILLS, type Skill, type State, type WordStat } from './state';
@@ -147,4 +148,11 @@ export function checkTyped(word: Word, input: string): boolean {
   if (matches(word)) return true;
   // A loose match must not be a different word: "ie" is 家, not いいえ.
   return loose(text) === loose(wordRomaji(word)) && !WORDS.some(matches);
+}
+
+/** Up to `n` questions from the lessons already started, making sure missed ones are in. */
+export function drawGrammar(s: State, n: number) {
+  const pool = shuffle(TOPICS.filter((t) => s.grammar[t.id]).flatMap((topic) => topic.questions.map((q) => ({ topic, q }))));
+  const missed = (x: (typeof pool)[number]) => s.grammar[x.topic.id]![x.q.jp] === false;
+  return shuffle([...pool.filter(missed), ...pool.filter((x) => !missed(x))].slice(0, n));
 }

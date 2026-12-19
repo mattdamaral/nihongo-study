@@ -2,6 +2,7 @@ import './style.css';
 import { IS_DEV, OTHER_VERSION_URL } from './core/build';
 import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
+import { afterGrammarDraw, endGrammarQuiz, grammar, grammarQuiz, hasGrammarQuiz } from './ui/grammar';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
 import { hush } from './ui/speaker';
 import { leaveTour, tourOnHome } from './ui/tour';
@@ -13,13 +14,17 @@ const app = document.querySelector<HTMLElement>('#app')!;
 const NAV: [string, string][] = [
   ['home', 'Home'],
   ['learn', 'Learn'],
+  ['grammar', 'Grammar'],
   ['practice', 'Practice'],
   ['reading', 'Reading'],
   ['library', 'Library'],
   ['stats', 'Statistics'],
   ['settings', 'Settings'],
 ];
-const SCREENS: Record<string, () => string> = { home, learn, practice, reading, library, stats, settings };
+const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, 'grammar-quiz': () => grammar(), practice, reading, library, stats, settings };
+/** The tab to light up for screens that don't have their own. */
+const TAB_OF: Record<string, string> = { deck: 'learn', voice: 'settings', 'grammar-quiz': 'grammar' };
+const inQuiz = () => hasSession() || hasGrammarQuiz();
 
 if (IS_DEV) {
   SCREENS.voice = voiceTest;
@@ -38,10 +43,16 @@ onRender(() => {
     afterSessionDraw();
     return;
   }
-  const current = page === 'deck' ? 'learn' : page === 'voice' ? 'settings' : SCREENS[page] ? page : 'home';
+  if (page === 'grammar-quiz' && hasGrammarQuiz()) {
+    app.innerHTML = grammarQuiz();
+    leaveTour();
+    afterGrammarDraw();
+    return;
+  }
+  const current = TAB_OF[page] ?? (SCREENS[page] ? page : 'home');
   app.innerHTML = `<div class="shell"><nav class="nav" aria-label="Main"><div class="brand"><i></i><div><b lang="ja">日本語</b><span>Nihongo Study</span></div></div>
     ${NAV.map(([id, name]) => `<a href="#/${id}" class="nav-${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id)}<span>${name}</span></a>`).join('')}${bands()}</nav>
-    <main class="page">${page === 'deck' ? deckPage(arg) : (SCREENS[page] ?? SCREENS[current])!()}</main></div>`;
+    <main class="page">${(SCREENS[page] ?? home)(arg)}</main></div>`;
   restoreSearch();
   fillVoices();
   if (current === 'home') tourOnHome();
@@ -52,6 +63,7 @@ window.addEventListener('hashchange', () => {
   clearSelection();
   hush();
   if (route()[0] !== 'session') endSession();
+  if (route()[0] !== 'grammar-quiz') endGrammarQuiz();
   refresh();
   window.scrollTo(0, 0);
 });
@@ -60,12 +72,12 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('storage', (e) => {
   if (!isSaveKey(e.key)) return;
   replaceState(load());
-  if (!hasSession()) refresh();
+  if (!inQuiz()) refresh();
 });
 
 // Coming back to the app later: refresh what's due.
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !hasSession() && route()[0] === 'home') refresh();
+  if (!document.hidden && !inQuiz() && route()[0] === 'home') refresh();
 });
 
 refresh();

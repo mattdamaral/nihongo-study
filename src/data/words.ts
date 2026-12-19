@@ -1,6 +1,6 @@
 // The vocabulary. Markup: 食[た]べる puts the reading た over 食.
 // Sentences are split into tokens with spaces; every token needs a meaning,
-// either from a word below or from GLOSS (a test checks this).
+// either from a word below or from GLOSS (a test checks this, for grammar.ts too).
 
 export type Pos = 'noun' | 'verb' | 'adjective' | 'phrase';
 export type DeckId = 'food' | 'verbs' | 'phrases' | 'people' | 'travel' | 'adjectives';
@@ -273,6 +273,7 @@ export const GLOSS: Record<string, string> = {
   ね: 'Ending particle. Asks the listener to agree: “right?”, “isn’t it?”.',
   な: 'Joins a word like 好き to the noun after it.',
   の: 'Particle that links two nouns, like “of” or “’s”.',
+  も: 'Particle for “also” or “too”. Replaces は, が or を.',
   まで: 'Particle for “to” or “until”.',
   から: 'Particle for “from” or “since”.',
   です: 'is / am / are (polite)',
@@ -348,4 +349,20 @@ export const GLOSS: Record<string, string> = {
   勉強します: 'study (polite form of 勉強する)',
   働きます: 'work (polite form of 働く)',
   休みます: 'rest (polite form of 休む)',
+  食べました: 'ate (past of 食べます)',
+  食べません: 'don’t eat / won’t eat (negative of 食べます)',
+  食べたいです: 'want to eat (from 食べます)',
+  飲みません: 'don’t drink / won’t drink (negative of 飲みます)',
+  飲みたいです: 'want to drink (from 飲みます)',
+  買いませんでした: 'didn’t buy (past negative of 買います)',
+  買いたいです: 'want to buy (from 買います)',
+  行きたいです: 'want to go (from 行きます)',
+  撮りました: 'took a photo (past of 撮ります)',
+  撮りたいです: 'want to take a photo (from 撮ります)',
+  休みたいです: 'want to rest (from 休みます)',
+  待ってください: 'please wait (from 待つ)',
+  書いてください: 'please write (from 書く)',
+  ちょっと: 'a little / a moment',
+  高くないです: 'isn’t expensive / isn’t high (negative of 高い)',
+  寒くないです: 'isn’t cold (negative of 寒い)',
 };

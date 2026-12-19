@@ -43,7 +43,7 @@ interface Session {
   answeredAt: number;
 }
 
-const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_MS = 300;
 
 let s: Session | null = null;
 export const hasSession = () => s !== null;
@@ -103,7 +103,7 @@ function ask() {
 const spoken = (q: Question) => (q.tiles.length ? spokenSentence(q.word.sentence!.jp) : spokenToken(q.word.jp));
 
 /** Lets the right/wrong sound finish before the voice starts. */
-const AFTER_CHIME_MS = 350;
+export const AFTER_CHIME_MS = 350;
 
 /** Says what just came up, at a moment that doesn't give the answer away. */
 function playCue(cue: Session['cue']) {
@@ -226,8 +226,8 @@ document.addEventListener('keydown', (e) => {
   if (s?.q?.choices[i] && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) actions.pick!(String(i), document.body);
 });
 
-const top = (label: string, done: number, total: number) =>
-  `<header class="session-top"><button class="icon-btn" data-a="go" data-v="home" aria-label="Leave">${icon('close')}</button><span>${label}</span>${bar(percent(done, total), 'Session progress')}<span class="count">${Math.min(done + 1, total)} / ${total}</span></header>`;
+export const top = (label: string, done: number, total: number, exit = 'home') =>
+  `<header class="session-top"><button class="icon-btn" data-a="go" data-v="${exit}" aria-label="Leave">${icon('close')}</button><span>${label}</span>${bar(percent(done, total), 'Session progress')}<span class="count">${Math.min(done + 1, total)} / ${total}</span></header>`;
 
 export function session(): string {
   if (!s) return '';

@@ -1,4 +1,5 @@
 // Everything the app remembers. Saved to localStorage; no account, no server.
+import { TOPIC_BY_ID } from '../data/grammar';
 import { WORD_BY_ID, type Word } from '../data/words';
 import { IS_DEV } from './build';
 
@@ -19,6 +20,8 @@ export interface State {
   version: 1;
   words: Record<string, WordStat>;
   saved: string[];
+  /** Grammar topic → its answered questions (by sentence) → whether the last answer was right. */
+  grammar: Record<string, Record<string, boolean>>;
   /** Local day → answers given that day. */
   days: Record<string, number>;
   xp: number;
@@ -47,6 +50,7 @@ export const defaultState = (): State => ({
   version: 1,
   words: {},
   saved: [],
+  grammar: {},
   days: {},
   xp: 0,
   goal: 20,
@@ -76,6 +80,10 @@ export function parseState(raw: unknown): State | null {
     s.words[id] = stat;
   }
   if (Array.isArray(raw.saved)) s.saved = [...new Set(raw.saved)].filter((id): id is string => WORD_BY_ID.has(id as string));
+  for (const [id, answers] of Object.entries(isObj(raw.grammar) ? raw.grammar : {})) {
+    const known = TOPIC_BY_ID.get(id)?.questions.filter((q) => isObj(answers) && typeof answers[q.jp] === 'boolean') ?? [];
+    if (known.length) s.grammar[id] = Object.fromEntries(known.map((q) => [q.jp, (answers as Record<string, boolean>)[q.jp]!]));
+  }
   for (const [day, n] of Object.entries(isObj(raw.days) ? raw.days : {})) {
     if (/^\d{4}-\d\d-\d\d$/.test(day) && count(n)) s.days[day] = count(n);
   }
@@ -175,9 +183,19 @@ export function answer(s: State, id: string, skill: Skill, right: boolean, now =
     w.box = Math.min(w.box + 1, INTERVALS.length - 1);
     w.due = dueIn(INTERVALS[w.box]!, now);
   }
+  countAnswer(s, right, now);
+}
+
+/** Every answer counts toward the daily goal and streak; right ones earn XP. */
+function countAnswer(s: State, right: boolean, now: number) {
   const day = localDay(now);
   s.days[day] = (s.days[day] ?? 0) + 1;
   if (right) s.xp += 10;
+}
+
+export function answerGrammar(s: State, topic: string, sentence: string, right: boolean, now = Date.now()) {
+  (s.grammar[topic] ??= {})[sentence] = right;
+  countAnswer(s, right, now);
 }
 
 export function accuracy(stats: WordStat[], skills: readonly Skill[] = SKILLS): number | null {

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { TOPICS } from '../src/data/grammar';
 import { GLOSS, WORDS } from '../src/data/words';
 import { define, hasKanji, kana, plain, sameSentence, sentenceRomaji, spokenSentence, spokenToken, tokens, toRomaji, wordRomaji } from '../src/core/jp';
-import { assignModes, checkTyped, drawWords, makeQuestion, questionCount, pickMode, readingLabel } from '../src/core/quiz';
+import { assignModes, checkTyped, drawGrammar, drawWords, makeQuestion, questionCount, pickMode, readingLabel } from '../src/core/quiz';
 import { exportCode, importCode } from '../src/core/savecode';
-import { answer, dayStreak, defaultState, introduce, isDue, isWeak, localDay, markKnown, parseState } from '../src/core/state';
+import { answer, answerGrammar, dayStreak, defaultState, introduce, isDue, isWeak, localDay, markKnown, parseState } from '../src/core/state';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOON = new Date(2026, 0, 10, 12).getTime();
@@ -24,14 +25,49 @@ describe('word data', () => {
   });
   it('can define every sentence token, with no unused glosses', () => {
     const used = new Set<string>();
-    for (const w of WORDS) {
-      for (const t of w.sentence ? tokens(w.sentence.jp) : []) {
+    const grammar = TOPICS.flatMap((t) => [...t.examples, ...t.questions]);
+    for (const s of [...WORDS.flatMap((w) => w.sentence ?? []), ...grammar]) {
+      for (const t of tokens(s.jp)) {
         expect(define(t), t).not.toBeNull();
         used.add(plain(t));
       }
     }
     expect(Object.keys(GLOSS).filter((g) => !used.has(g))).toEqual([]);
     expect(WORDS.filter((w) => GLOSS[w.id]).map((w) => w.id)).toEqual([]);
+  });
+});
+
+describe('grammar', () => {
+  it('has readings everywhere and clean romaji', () => {
+    for (const t of TOPICS) {
+      const texts = [t.pattern, t.tip, ...t.explain, ...(t.table ?? []).map(([form]) => form), ...t.questions.flatMap((q) => [q.answer, ...q.wrong])];
+      for (const text of texts) expect(hasKanji(kana(text)), text).toBe(false);
+      for (const { jp } of [...t.examples, ...t.questions]) expect(sentenceRomaji(jp), jp).toMatch(/^[a-z, ]+$/);
+    }
+  });
+  it('has one right option per question', () => {
+    expect(new Set(TOPICS.map((t) => t.id)).size).toBe(TOPICS.length);
+    for (const t of TOPICS) {
+      expect(new Set(t.questions.map((q) => q.jp)).size).toBe(t.questions.length);
+      for (const q of t.questions) {
+        expect(tokens(q.jp)[q.gap]).toBe(q.answer);
+        expect(new Set([q.answer, ...q.wrong]).size, q.jp).toBe(3);
+      }
+    }
+  });
+  it('reviews started lessons only, always with the missed questions', () => {
+    const s = defaultState();
+    expect(drawGrammar(s, 10)).toEqual([]);
+    const [a, b] = TOPICS as [(typeof TOPICS)[0], (typeof TOPICS)[0]];
+    answerGrammar(s, a.id, a.questions[0]!.jp, true, NOON);
+    answerGrammar(s, b.id, b.questions[2]!.jp, false, NOON);
+    expect([s.days[localDay(NOON)], s.xp]).toEqual([2, 10]);
+    for (let i = 0; i < 50; i++) {
+      const drawn = drawGrammar(s, 4);
+      expect(drawn).toHaveLength(4);
+      expect(drawn.map((x) => x.q)).toContain(b.questions[2]);
+      expect(drawn.every((x) => x.topic === a || x.topic === b)).toBe(true);
+    }
   });
 });
 
@@ -169,12 +205,14 @@ describe('saves', () => {
     const s = defaultState();
     answer(s, '食べる', 'recall', true, NOON);
     s.saved = ['水'];
+    answerGrammar(s, 'wo', TOPICS.find((t) => t.id === 'wo')!.questions[0]!.jp, false, NOON);
     expect(await importCode(await exportCode(s))).toEqual(s);
     await expect(importCode('NS1.abc.000000')).rejects.toThrow();
   });
   it('drops junk', () => {
     expect(parseState({ version: 9 })).toBeNull();
-    const s = parseState({ version: 1, words: { '<b>': {}, 水: { box: 99, skills: 3 } }, saved: ['nope', '水'], goal: 'x' })!;
+    const s = parseState({ version: 1, words: { '<b>': {}, 水: { box: 99, skills: 3 } }, saved: ['nope', '水'], goal: 'x', grammar: { nope: {}, wo: { nope: true } } })!;
+    expect(s.grammar).toEqual({});
     expect(Object.keys(s.words)).toEqual(['水']);
     expect(s.words['水']!.box).toBe(6);
     expect(s.saved).toEqual(['水']);

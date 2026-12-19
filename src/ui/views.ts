@@ -20,11 +20,11 @@ import {
   SKILLS,
   type Skill,
 } from '../core/state';
-import { actions, bands, bar, closeSheet, go, icon, openSheet, percent, plural, refresh, replaceState, save, state, toast } from './app';
+import { actions, bands, bar, closeSheet, go, icon, openSheet, percent, plural, refresh, replaceState, route, save, state, toast } from './app';
 import { playSound } from './sound';
 import { say, speakButton } from './speaker';
 import { canSpeak } from './speech';
-import { hasSession, startLesson, startPractice } from './session';
+import { startLesson, startPractice } from './session';
 
 const LESSON_SIZE = 5;
 
@@ -35,7 +35,7 @@ const savedWords = () => state.saved.map((id) => WORD_BY_ID.get(id)!);
 const nextNew = (id: DeckId) => wordsIn(id).filter((w) => !isLearned(state, w)).slice(0, LESSON_SIZE);
 const deckPct = (d: Deck) => percent(learned(wordsIn(d.id)).length, wordsIn(d.id).length);
 
-const title = (text: string, sub: string, extra = '') =>
+export const title = (text: string, sub: string, extra = '') =>
   `<header class="page-head"><div><h1>${text}</h1><p>${sub}</p></div>${extra}</header>`;
 
 /** The word with its reading: furigana over kanji, romaji below if turned on. */
@@ -213,10 +213,10 @@ const tappable = (sentence: string) =>
     .map((t) => `<button class="tok" data-a="define" data-v="${t}" aria-expanded="false">${ruby(t, state.furigana)}</button>`)
     .join('')}。</p>${speakButton(spokenSentence(sentence))}</div><p class="definition" aria-live="polite"></p>`;
 
-export const example = (w: Word) =>
-  w.sentence
-    ? `<div class="example" data-sentence><span>Example sentence · tap a word</span>${tappable(w.sentence.jp)}${state.romaji ? `<small>${sentenceRomaji(w.sentence.jp)}</small>` : ''}<p>${w.sentence.en}</p></div>`
-    : '';
+export const sentenceBox = ({ jp, en }: { jp: string; en: string }, label: string) =>
+  `<div class="example" data-sentence><span>${label}</span>${tappable(jp)}${state.romaji ? `<small>${sentenceRomaji(jp)}</small>` : ''}<p>${en}</p></div>`;
+
+export const example = (w: Word) => (w.sentence ? sentenceBox(w.sentence, 'Example sentence · tap a word') : '');
 
 const SKILL_NAMES: Record<Skill, string> = { meaning: 'Meaning', reading: 'Reading', recall: 'Recall', listening: 'Listening' };
 const skillRow = (k: Skill, acc: number | null) => {
@@ -345,7 +345,7 @@ Object.assign(actions, {
     const d = define(token)!;
     const bare = token.replace('、', '');
     // No link during a session: the word sheet can start another one and lose this one.
-    const link = d.word && !hasSession();
+    const link = d.word && !['session', 'grammar-quiz'].includes(route()[0]!);
     box.innerHTML =
       `<b lang="ja">${ruby(bare)}</b> ${state.romaji ? `<small>${sentenceRomaji(bare)}</small> ` : ''}${d.en}${link ? ` <button class="link" data-a="word" data-v="${d.word!.id}">Open word</button>` : ''}`;
   },
