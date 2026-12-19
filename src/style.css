@@ -244,12 +244,13 @@ dialog::backdrop { background: #020b13cc; }
 .choice .icon { position: absolute; right: 12px; }
 .choice .jp { font-size: 1.25rem; }
 .choice:hover:not(:disabled) { border-color: var(--gold); }
-.choice.right { background: var(--gold); border-color: var(--gold); color: var(--night); }
-.choice.right .jp, .choice.right rt { color: var(--night); }
+/* Green, not gold: gold is for the button to press next */
+.choice.right { background: #12443f; border-color: var(--good); color: var(--good); }
+.choice.right .jp, .choice.right rt { color: var(--good); }
 .choice.wrong { border-color: var(--bad); color: var(--bad); }
 .choice.dim { opacity: 0.5; }
 kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
-.choice.right kbd { color: var(--night); }
+.choice.right kbd { color: var(--good); }
 .tiles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
 .tiles.line { min-height: 68px; padding: 8px 0; border-bottom: 2px solid var(--line); }
 .tiles.line.right { border-color: var(--good); }
