@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { GLOSS, WORDS } from '../src/data/words';
+import { define, hasKanji, kana, plain, sameSentence, sentenceRomaji, tokens, toRomaji, wordRomaji } from '../src/core/jp';
+import { checkTyped, makeQuestion, pickMode, readingLabel } from '../src/core/quiz';
+import { exportCode, importCode } from '../src/core/savecode';
+import { answer, dayStreak, defaultState, introduce, isDue, isWeak, localDay, markKnown, parseState } from '../src/core/state';
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOON = new Date(2026, 0, 10, 12).getTime();
+const word = (id: string) => WORDS.find((w) => w.id === id)!;
+
+describe('word data', () => {
+  it('has unique words, meanings and readings', () => {
+    expect(new Set(WORDS.map((w) => w.id)).size).toBe(WORDS.length);
+    expect(new Set(WORDS.map((w) => w.en)).size).toBe(WORDS.length);
+    expect(new Set(WORDS.map(wordRomaji)).size).toBe(WORDS.length);
+  });
+  it('has a reading for every kanji and clean romaji', () => {
+    for (const w of WORDS) {
+      for (const text of [w.jp, w.sentence?.jp ?? '']) expect(hasKanji(kana(text)), text).toBe(false);
+      expect(wordRomaji(w)).toMatch(/^[a-z]+$/);
+      if (w.sentence) expect(sentenceRomaji(w.sentence.jp)).toMatch(/^[a-z, ]+$/);
+    }
+  });
+  it('can define every sentence token, with no unused glosses', () => {
+    const used = new Set<string>();
+    for (const w of WORDS) {
+      for (const t of w.sentence ? tokens(w.sentence.jp) : []) {
+        expect(define(t), t).not.toBeNull();
+        used.add(plain(t));
+      }
+    }
+    expect(Object.keys(GLOSS).filter((g) => !used.has(g))).toEqual([]);
+  });
+});
+
+describe('japanese helpers', () => {
+  it('writes romaji', () => {
+    expect(['がっこう', 'コーヒー', 'ぎゅうにゅう', 'おちゃ', 'じゅういちじ'].map(toRomaji)).toEqual([
+      'gakkou',
+      'koohii',
+      'gyuunyuu',
+      'ocha',
+      'juuichiji',
+    ]);
+    expect(sentenceRomaji('私[わたし] は 寿司[すし] を 食[た]べます')).toBe('watashi wa sushi o tabemasu');
+  });
+  it('accepts phrases in another order but not broken ones', () => {
+    const s = ['私', 'は', '寿司', 'を', '食べます'];
+    expect(sameSentence(['寿司', 'を', '私', 'は', '食べます'], s)).toBe(true);
+    expect(sameSentence(['寿司', 'は', '私', 'を', '食べます'], s)).toBe(false);
+    expect(sameSentence(['食べます', '私', 'は', '寿司', 'を'], s)).toBe(false);
+  });
+});
+
+describe('quiz', () => {
+  it('always has four different options', () => {
+    for (const w of WORDS) {
+      for (const mode of ['meaning', 'reading', 'recall'] as const) {
+        const q = makeQuestion(w, mode);
+        expect(q.choices).toContain(w);
+        expect(new Set(q.choices.map((c) => readingLabel(q, c))).size).toBe(4);
+      }
+    }
+  });
+  it('builds sentence tiles out of order, and falls back without a sentence', () => {
+    expect(makeQuestion(word('水'), 'sentence').tiles).toHaveLength(3);
+    expect(makeQuestion(word('こんにちは'), 'sentence').mode).toBe('recall');
+  });
+  it('checks typed answers in romaji, kana and kanji', () => {
+    for (const t of ['koohii', 'kohi', 'kōhī', 'コーヒー', 'こーひー']) expect(checkTyped(word('コーヒー'), t), t).toBe(true);
+    for (const t of ['食べる', 'たべる', 'Taberu ']) expect(checkTyped(word('食べる'), t), t).toBe(true);
+    for (const t of ['konnichiwa', 'こんにちは', 'konnichiha']) expect(checkTyped(word('こんにちは'), t), t).toBe(true);
+    expect(checkTyped(word('いいえ'), 'ie')).toBe(false);
+    expect(checkTyped(word('水'), '')).toBe(false);
+    expect(checkTyped(word('水'), 'misu')).toBe(false);
+  });
+  it('asks untried skills first', () => {
+    const s = defaultState();
+    expect(pickMode(word('水'), undefined)).toBe('meaning');
+    answer(s, '水', 'meaning', true, NOON);
+    expect(pickMode(word('水'), s.words['水'])).toBe('reading');
+  });
+});
+
+describe('spaced repetition', () => {
+  it('spaces out right answers and brings misses back', () => {
+    const s = defaultState();
+    introduce(s, '水', NOON);
+    expect(isDue(s, word('水'), NOON)).toBe(true);
+    answer(s, '水', 'meaning', true, NOON);
+    expect(isDue(s, word('水'), NOON)).toBe(false);
+    expect(isDue(s, word('水'), NOON + DAY)).toBe(true);
+    answer(s, '水', 'meaning', true, NOON); // extra practice changes nothing
+    expect(s.words['水']!.box).toBe(1);
+    answer(s, '水', 'meaning', false, NOON);
+    expect(isDue(s, word('水'), NOON)).toBe(true);
+    expect(isWeak(s, word('水'))).toBe(true);
+  });
+  it('lets known words skip ahead', () => {
+    const s = defaultState();
+    markKnown(s, '水', NOON);
+    expect(isDue(s, word('水'), NOON + 7 * DAY)).toBe(false);
+    expect(isDue(s, word('水'), NOON + 15 * DAY)).toBe(true);
+  });
+  it('counts the day streak', () => {
+    const s = defaultState();
+    s.days = { [localDay(NOON, -1)]: 3, [localDay(NOON, -2)]: 1, [localDay(NOON, -4)]: 1 };
+    expect(dayStreak(s, NOON)).toBe(2);
+    s.days[localDay(NOON)] = 1;
+    expect(dayStreak(s, NOON)).toBe(3);
+  });
+});
+
+describe('saves', () => {
+  it('round-trips through a save code', async () => {
+    const s = defaultState();
+    answer(s, '食べる', 'recall', true, NOON);
+    s.saved = ['水'];
+    expect(await importCode(await exportCode(s))).toEqual(s);
+    await expect(importCode('NS1.abc.000000')).rejects.toThrow();
+  });
+  it('drops junk', () => {
+    expect(parseState({ version: 9 })).toBeNull();
+    const s = parseState({ version: 1, words: { '<b>': {}, 水: { box: 99, skills: 3 } }, saved: ['nope', '水'], goal: 'x' })!;
+    expect(Object.keys(s.words)).toEqual(['水']);
+    expect(s.words['水']!.box).toBe(6);
+    expect(s.saved).toEqual(['水']);
+    expect(s.goal).toBe(20);
+  });
+});

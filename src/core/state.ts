@@ -1,0 +1,185 @@
+// Everything the app remembers. Saved to localStorage; no account, no server.
+import { WORD_BY_ID, type Word } from '../data/words';
+
+export type Skill = 'meaning' | 'reading' | 'recall';
+export const SKILLS: readonly Skill[] = ['meaning', 'reading', 'recall'];
+
+export interface WordStat {
+  /** Spaced-repetition level; see INTERVALS. */
+  box: number;
+  /** Epoch ms when the word is next due. */
+  due: number;
+  lastWrong: boolean;
+  /** [right, wrong] per skill. */
+  skills: Record<Skill, [number, number]>;
+}
+
+export interface State {
+  version: 1;
+  words: Record<string, WordStat>;
+  saved: string[];
+  /** Local day → answers given that day. */
+  days: Record<string, number>;
+  xp: number;
+  goal: number;
+  furigana: boolean;
+  romaji: boolean;
+}
+
+export const GOALS = [10, 20, 40];
+// Same origin as Nihongo Aidoru, so the key must be this app's own.
+const SAVE_KEY = 'nihongo-study:save';
+
+/** Days until a word comes back, by box. Box 0 is due right away. */
+export const INTERVALS = [0, 1, 3, 7, 14, 30, 60];
+export const STRONG_BOX = 4;
+
+export const defaultState = (): State => ({
+  version: 1,
+  words: {},
+  saved: [],
+  days: {},
+  xp: 0,
+  goal: 20,
+  furigana: true,
+  romaji: true,
+});
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+
+/** Validates parsed JSON, dropping anything unknown. Returns null if it isn't a save. */
+export function parseState(raw: unknown): State | null {
+  if (!isObj(raw) || raw.version !== 1) return null;
+  const s = defaultState();
+  for (const [id, w] of Object.entries(isObj(raw.words) ? raw.words : {})) {
+    if (!WORD_BY_ID.has(id) || !isObj(w)) continue;
+    const stat = newStat(count(w.due));
+    stat.box = Math.min(count(w.box), INTERVALS.length - 1);
+    stat.lastWrong = w.lastWrong === true;
+    for (const k of SKILLS) {
+      const pair = isObj(w.skills) ? w.skills[k] : null;
+      if (Array.isArray(pair)) stat.skills[k] = [count(pair[0]), count(pair[1])];
+    }
+    s.words[id] = stat;
+  }
+  if (Array.isArray(raw.saved)) s.saved = [...new Set(raw.saved)].filter((id): id is string => WORD_BY_ID.has(id as string));
+  for (const [day, n] of Object.entries(isObj(raw.days) ? raw.days : {})) {
+    if (/^\d{4}-\d\d-\d\d$/.test(day) && count(n)) s.days[day] = count(n);
+  }
+  s.xp = count(raw.xp);
+  if (GOALS.includes(raw.goal as number)) s.goal = raw.goal as number;
+  s.furigana = raw.furigana !== false;
+  s.romaji = raw.romaji !== false;
+  return s;
+}
+
+export function load(): State {
+  try {
+    return parseState(JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null')) ?? defaultState();
+  } catch {
+    return defaultState();
+  }
+}
+
+/** Returns false if the browser refused (storage full or blocked). */
+export function store(s: State): boolean {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const isSaveKey = (key: string | null) => key === SAVE_KEY;
+
+// --- Days, streak, level ---
+
+/** Local calendar day as "YYYY-MM-DD", `offset` days from now. */
+export function localDay(now: number, offset = 0): string {
+  const d = new Date(now);
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Days in a row with any practice. Today not being done yet doesn't break it. */
+export function dayStreak(s: State, now = Date.now()): number {
+  const today = s.days[localDay(now)] ? 1 : 0;
+  let before = 0;
+  while (s.days[localDay(now, -before - 1)]) before++;
+  return today + before;
+}
+
+const XP_PER_LEVEL = 200;
+export const level = (s: State) => Math.floor(s.xp / XP_PER_LEVEL) + 1;
+
+// --- Spaced repetition ---
+
+export const newStat = (due: number): WordStat => ({
+  box: 0,
+  due,
+  lastWrong: false,
+  skills: { meaning: [0, 0], reading: [0, 0], recall: [0, 0] },
+});
+
+/** Start of the local day `days` from now, so reviews are ready in the morning. */
+function dueIn(days: number, now: number): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return d.getTime();
+}
+
+/** Marks a word as met. It's due right away until it's answered correctly. */
+export function introduce(s: State, id: string, now = Date.now()) {
+  s.words[id] ??= newStat(now);
+}
+
+/** "I already know this": skips the early steps but still checks back later. */
+export function markKnown(s: State, id: string, now = Date.now()) {
+  introduce(s, id, now);
+  const w = s.words[id]!;
+  w.box = Math.max(w.box, STRONG_BOX);
+  w.due = dueIn(INTERVALS[w.box]!, now);
+  w.lastWrong = false;
+}
+
+export function answer(s: State, id: string, skill: Skill, right: boolean, now = Date.now()) {
+  introduce(s, id, now);
+  const w = s.words[id]!;
+  w.skills[skill][right ? 0 : 1]++;
+  w.lastWrong = !right;
+  if (!right) {
+    w.box = Math.floor(w.box / 2);
+    w.due = now;
+  } else if (w.due <= now) {
+    // Extra practice before a word is due is free: it never pushes the next review away.
+    w.box = Math.min(w.box + 1, INTERVALS.length - 1);
+    w.due = dueIn(INTERVALS[w.box]!, now);
+  }
+  const day = localDay(now);
+  s.days[day] = (s.days[day] ?? 0) + 1;
+  if (right) s.xp += 10;
+}
+
+export function accuracy(stats: WordStat[], skills: readonly Skill[] = SKILLS): number | null {
+  let right = 0;
+  let total = 0;
+  for (const w of stats) {
+    for (const k of skills) {
+      right += w.skills[k][0];
+      total += w.skills[k][0] + w.skills[k][1];
+    }
+  }
+  return total ? right / total : null;
+}
+
+export const isLearned = (s: State, w: Word) => !!s.words[w.id];
+export const isDue = (s: State, w: Word, now = Date.now()) => (s.words[w.id]?.due ?? Infinity) <= now;
+export const isStrong = (s: State, w: Word) => (s.words[w.id]?.box ?? 0) >= STRONG_BOX;
+/** Missed last time, or wrong more than 30% of the time. */
+export function isWeak(s: State, w: Word): boolean {
+  const stat = s.words[w.id];
+  return !!stat && (stat.lastWrong || (accuracy([stat]) ?? 1) < 0.7);
+}

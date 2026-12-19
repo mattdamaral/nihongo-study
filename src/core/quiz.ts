@@ -1,0 +1,95 @@
+// Turns words into questions.
+import { WORDS, type Word } from '../data/words';
+import { hasKanji, plain, sameSentence, toRomaji, tokens, wordKana, wordRomaji } from './jp';
+import { SKILLS, type Skill, type WordStat } from './state';
+
+export type Mode = 'meaning' | 'recall' | 'reading' | 'type' | 'sentence';
+export type ModeChoice = Mode | 'mixed';
+
+/** Which tracked skill each kind of question counts toward. */
+export const SKILL_OF: Record<Mode, Skill> = {
+  meaning: 'meaning',
+  reading: 'reading',
+  recall: 'recall',
+  type: 'recall',
+  sentence: 'recall',
+};
+
+export interface Question {
+  word: Word;
+  mode: Mode;
+  /** Four options for the multiple-choice modes, otherwise empty. */
+  choices: Word[];
+  /** Shuffled pieces for sentence mode, otherwise empty. */
+  tiles: string[];
+}
+
+export function shuffle<T>(items: readonly T[], rng = Math.random): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** Sentences shorter than this are no puzzle. */
+const MIN_TILES = 3;
+export const canBuild = (w: Word) => !!w.sentence && tokens(w.sentence.jp).length >= MIN_TILES;
+
+/** Mixed practice asks the weakest skill, and gets more active as the word gets stronger. */
+export function pickMode(w: Word, stat: WordStat | undefined, rng = Math.random): Mode {
+  if (!stat) return 'meaning';
+  const tried = (k: Skill) => stat.skills[k][0] + stat.skills[k][1];
+  const score = (k: Skill) => (stat.skills[k][0] + 1) / (stat.skills[k][0] + stat.skills[k][1] * 3 + 2);
+  const skill =
+    SKILLS.find((k) => tried(k) === 0) ?? shuffle(SKILLS, rng).sort((a, b) => score(a) - score(b) || tried(a) - tried(b))[0]!;
+  if (skill !== 'recall') return skill;
+  const options: Mode[] = ['recall'];
+  if (stat.box >= 1 && canBuild(w)) options.push('sentence');
+  if (stat.box >= 2) options.push('type');
+  return options[Math.floor(rng() * options.length)]!;
+}
+
+export function makeQuestion(word: Word, wanted: Mode, rng = Math.random): Question {
+  const mode = wanted === 'sentence' && !canBuild(word) ? 'recall' : wanted;
+  const q: Question = { word, mode, choices: [], tiles: [] };
+  if (mode === 'sentence') {
+    const answer = tokens(word.sentence!.jp);
+    do q.tiles = shuffle(answer, rng);
+    while (sameSentence(q.tiles.map(plain), answer.map(plain)));
+  } else if (mode !== 'type') {
+    // Wrong options come from the same deck, then words of the same kind, then anywhere.
+    const others = shuffle(WORDS.filter((w) => w.id !== word.id), rng);
+    const near = (w: Word) => (w.deck === word.deck ? 0 : w.pos === word.pos ? 1 : 2);
+    q.choices = shuffle([word, ...others.sort((a, b) => near(a) - near(b)).slice(0, 3)], rng);
+  }
+  return q;
+}
+
+/** What a reading option says. Words without kanji ask for romaji as their reading. */
+export const readingLabel = (q: Question, choice: Word) => (hasKanji(q.word.id) ? wordKana(choice) : wordRomaji(choice));
+
+const strict = (text: string) =>
+  toRomaji(
+    text
+      .toLowerCase()
+      .replace(/ā/g, 'aa')
+      .replace(/ī/g, 'ii')
+      .replace(/ū/g, 'uu')
+      .replace(/ē/g, 'ee')
+      .replace(/ō/g, 'ou')
+      .replace(/[\s'’.,。、-]/g, ''),
+  );
+/** Ignores long vowels, so "kohi" is fine for コーヒー. */
+const loose = (text: string) => strict(text).replace(/ou/g, 'o').replace(/([aiueo])\1+/g, '$1');
+
+/** Accepts kanji, kana or romaji. */
+export function checkTyped(word: Word, input: string): boolean {
+  const text = input.trim();
+  if (!text) return false;
+  const matches = (w: Word) => text === w.id || strict(text) === strict(wordRomaji(w)) || strict(text) === strict(wordKana(w));
+  if (matches(word)) return true;
+  // A loose match must not be a different word: "ie" is 家, not いいえ.
+  return loose(text) === loose(wordRomaji(word)) && !WORDS.some(matches);
+}
