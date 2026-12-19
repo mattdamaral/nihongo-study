@@ -127,5 +127,6 @@ describe('saves', () => {
     expect(s.words['水']!.box).toBe(6);
     expect(s.saved).toEqual(['水']);
     expect(s.goal).toBe(20);
+    expect(s.sound).toBe(true); // saves from before the setting existed
   });
 });

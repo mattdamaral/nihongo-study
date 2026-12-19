@@ -20,6 +20,7 @@ import {
   type Skill,
 } from '../core/state';
 import { actions, bands, bar, closeSheet, go, icon, openSheet, percent, plural, refresh, replaceState, save, state, toast } from './app';
+import { playSound } from './sound';
 import { hasSession, startLesson, startPractice } from './session';
 
 const LESSON_SIZE = 5;
@@ -394,8 +395,8 @@ export function stats(): string {
 export const settings = () =>
   `${title('Settings', 'Progress is kept in this browser only.')}
   <section class="card"><h3>Daily goal</h3><div class="opts">${GOALS.map((g) => toggle('goal', g, state.goal === g, `${g} answers`)).join('')}</div></section>
-  <section class="card"><h3>Reading help</h3><div class="opts">
-    ${toggle('setting', 'furigana', state.furigana, 'Furigana', 'Kana above kanji')}${toggle('setting', 'romaji', state.romaji, 'Romaji', 'Latin letters')}</div></section>
+  <section class="card"><h3>Reading and sound</h3><div class="opts">
+    ${toggle('setting', 'furigana', state.furigana, 'Furigana', 'Kana above kanji')}${toggle('setting', 'romaji', state.romaji, 'Romaji', 'Latin letters')}${toggle('setting', 'sound', state.sound, 'Answer sounds', 'Right and wrong')}</div></section>
   <section class="card"><h3>Move to another device</h3>
     <p class="muted">Copy your save code here, then paste it in the app on the other device. Loading a code replaces the progress there.</p>
     <textarea id="code" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here"></textarea>
@@ -409,8 +410,9 @@ Object.assign(actions, {
     refresh();
   },
   setting: (key: string) => {
-    if (key !== 'furigana' && key !== 'romaji') return;
+    if (key !== 'furigana' && key !== 'romaji' && key !== 'sound') return;
     state[key] = !state[key];
+    if (key === 'sound') playSound('correct');
     save();
     refresh();
   },

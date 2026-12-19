@@ -24,6 +24,8 @@ export interface State {
   goal: number;
   furigana: boolean;
   romaji: boolean;
+  /** Play a sound after each answer. */
+  sound: boolean;
 }
 
 export const GOALS = [10, 20, 40];
@@ -43,6 +45,7 @@ export const defaultState = (): State => ({
   goal: 20,
   furigana: true,
   romaji: true,
+  sound: true,
 });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -71,6 +74,7 @@ export function parseState(raw: unknown): State | null {
   if (GOALS.includes(raw.goal as number)) s.goal = raw.goal as number;
   s.furigana = raw.furigana !== false;
   s.romaji = raw.romaji !== false;
+  s.sound = raw.sound !== false;
   return s;
 }
 

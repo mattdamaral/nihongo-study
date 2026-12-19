@@ -4,6 +4,7 @@ import { hasKanji, plain, ruby, sameSentence, tokens, wordKana, wordRomaji } fro
 import { checkTyped, makeQuestion, pickMode, readingLabel, shuffle, SKILL_OF, type Mode, type ModeChoice, type Question } from '../core/quiz';
 import { answer, introduce, markKnown } from '../core/state';
 import { actions, bar, go, icon, percent, plural, save, state, waves } from './app';
+import { playSound } from './sound';
 import { example, wordBlock } from './views';
 
 interface Item {
@@ -75,6 +76,7 @@ function grade(right: boolean) {
   const { q, queue, pos } = s!;
   const item = queue[pos]!;
   s!.result = right;
+  playSound(right ? 'correct' : 'wrong');
   answer(state, q!.word.id, SKILL_OF[q!.mode], right);
   save();
   if (!item.again) {
