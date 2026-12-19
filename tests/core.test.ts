@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GLOSS, WORDS } from '../src/data/words';
-import { define, hasKanji, kana, plain, sameSentence, sentenceRomaji, tokens, toRomaji, wordRomaji } from '../src/core/jp';
+import { define, hasKanji, kana, plain, sameSentence, sentenceRomaji, spokenSentence, spokenToken, tokens, toRomaji, wordRomaji } from '../src/core/jp';
 import { checkTyped, drawWords, makeQuestion, questionCount, pickMode, readingLabel } from '../src/core/quiz';
 import { exportCode, importCode } from '../src/core/savecode';
 import { answer, dayStreak, defaultState, introduce, isDue, isWeak, localDay, markKnown, parseState } from '../src/core/state';
@@ -45,6 +45,10 @@ describe('japanese helpers', () => {
       'juuichiji',
     ]);
     expect(sentenceRomaji('私[わたし] は 寿司[すし] を 食[た]べます')).toBe('watashi wa sushi o tabemasu');
+  });
+  it('gives the voice text it can only read one way', () => {
+    expect(['は', 'を', '辛[から]い', '水[みず]', '食[た]べます', 'すみません、'].map(spokenToken)).toEqual(['わ', 'お', 'からい', 'みず', '食べます', 'すみません']);
+    expect(spokenSentence('明日[あした] 京都[きょうと] に 行[い]きます')).toBe('あした京都に行きます。');
   });
   it('accepts phrases in another order but not broken ones', () => {
     const s = ['私', 'は', '寿司', 'を', '食べます'];
@@ -105,6 +109,16 @@ describe('quiz', () => {
     expect(checkTyped(word('いいえ'), 'ie')).toBe(false);
     expect(checkTyped(word('水'), '')).toBe(false);
     expect(checkTyped(word('水'), 'misu')).toBe(false);
+  });
+  it('asks listening questions only when listening is possible', () => {
+    const s = defaultState();
+    for (const k of ['meaning', 'reading', 'recall'] as const) answer(s, '水', k, true, NOON);
+    const modes = (can: boolean) => new Set(Array.from({ length: 200 }, () => pickMode(word('水'), s.words['水'], can)));
+    expect(modes(true)).toContain('listen');
+    expect(modes(true).size).toBeGreaterThan(1);
+    expect(modes(false)).not.toContain('listen');
+    expect(makeQuestion(word('水'), 'dictation', s).tiles).toHaveLength(3);
+    expect(makeQuestion(word('こんにちは'), 'dictation', s).mode).toBe('listen');
   });
   it('asks untried skills first', () => {
     const s = defaultState();

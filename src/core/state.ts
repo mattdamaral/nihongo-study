@@ -2,8 +2,8 @@
 import { WORD_BY_ID, type Word } from '../data/words';
 import { IS_DEV } from './build';
 
-export type Skill = 'meaning' | 'reading' | 'recall';
-export const SKILLS: readonly Skill[] = ['meaning', 'reading', 'recall'];
+export type Skill = 'meaning' | 'reading' | 'recall' | 'listening';
+export const SKILLS: readonly Skill[] = ['meaning', 'reading', 'recall', 'listening'];
 
 export interface WordStat {
   /** Spaced-repetition level; see INTERVALS. */
@@ -129,7 +129,7 @@ export const newStat = (due: number): WordStat => ({
   box: 0,
   due,
   lastWrong: false,
-  skills: { meaning: [0, 0], reading: [0, 0], recall: [0, 0] },
+  skills: { meaning: [0, 0], reading: [0, 0], recall: [0, 0], listening: [0, 0] },
 });
 
 /** Start of the local day `days` from now, so reviews are ready in the morning. */

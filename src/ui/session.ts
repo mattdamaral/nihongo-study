@@ -1,10 +1,12 @@
 // A study session: word cards first (lessons only), then questions, then a summary.
 import type { Word } from '../data/words';
-import { hasKanji, plain, ruby, sameSentence, tokens, wordKana, wordRomaji } from '../core/jp';
+import { hasKanji, plain, ruby, sameSentence, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
 import { checkTyped, makeQuestion, pickMode, readingLabel, shuffle, SKILL_OF, type Mode, type ModeChoice, type Question } from '../core/quiz';
 import { answer, introduce, markKnown } from '../core/state';
 import { actions, bar, go, icon, percent, plural, save, state, waves } from './app';
 import { playSound } from './sound';
+import { say, SLOW, speakButton } from './speaker';
+import { japaneseVoices, stopSpeaking } from './speech';
 import { example, wordBlock } from './views';
 
 interface Item {
@@ -31,6 +33,10 @@ interface Session {
   score: number;
   asked: number;
   missed: Set<Word>;
+  /** Set by "I can't listen now": no more listening questions this session. */
+  quiet: boolean;
+  /** A new listening question still has to play itself. */
+  toPlay: boolean;
 }
 
 let s: Session | null = null;
@@ -53,6 +59,8 @@ function begin(cards: Word[], queue: Item[]) {
     score: 0,
     asked: 0,
     missed: new Set(),
+    quiet: false,
+    toPlay: false,
   };
   if (!cards.length) ask();
   go('session');
@@ -66,11 +74,20 @@ export const startPractice = (words: Word[], mode: ModeChoice) =>
     words.map((word) => ({ word, mode })),
   );
 
+const isListening = (mode: ModeChoice) => mode === 'listen' || mode === 'dictation';
+const canListen = () => !s!.quiet && japaneseVoices().length > 0;
+
 function ask() {
+  stopSpeaking();
   const item = s!.queue[s!.pos];
-  const mode: Mode | undefined = item && (item.mode === 'mixed' ? pickMode(item.word, state.words[item.word.id]) : item.mode);
-  Object.assign(s!, { q: item ? makeQuestion(item.word, mode!, state) : null, picked: null, built: [], typed: '', result: null });
+  const choose = item && (item.mode === 'mixed' || (isListening(item.mode) && s!.quiet));
+  const mode = choose ? pickMode(item.word, state.words[item.word.id], canListen()) : (item?.mode as Mode | undefined);
+  const q = item ? makeQuestion(item.word, mode!, state) : null;
+  Object.assign(s!, { q, picked: null, built: [], typed: '', result: null, toPlay: !!q && isListening(q.mode) });
 }
+
+/** What a listening question says. */
+const heard = (q: Question) => (q.mode === 'dictation' ? spokenSentence(q.word.sentence!.jp) : spokenToken(q.word.jp));
 
 function grade(right: boolean) {
   const { q, queue, pos } = s!;
@@ -96,7 +113,7 @@ function nextCard() {
     // Easy round first, then a harder one.
     const words = s!.cards.filter((w) => !s!.known.has(w.id));
     const round = (modes: Mode[]): Item[] => shuffle(words).map((word, i) => ({ word, mode: modes[i % modes.length]! }));
-    s!.queue = [...round(['meaning']), ...round(['recall', 'reading'])];
+    s!.queue = [...round(['meaning']), ...round(canListen() ? ['recall', 'listen', 'reading'] : ['recall', 'reading'])];
     ask();
   }
   go('session');
@@ -134,14 +151,17 @@ Object.assign(actions, {
   },
   checkTiles: () => {
     const { q, built } = s!;
-    grade(
-      sameSentence(
-        built.map((i) => plain(q!.tiles[i]!)),
-        tokens(q!.word.sentence!.jp).map(plain),
-      ),
-    );
+    const mine = built.map((i) => plain(q!.tiles[i]!));
+    const answer = tokens(q!.word.sentence!.jp).map(plain);
+    // What you heard has one order; a translation can have several.
+    grade(q!.mode === 'dictation' ? mine.join(' ') === answer.join(' ') : sameSentence(mine, answer));
   },
   skip: () => grade(false),
+  cantListen: () => {
+    s!.quiet = true;
+    ask();
+    go('session');
+  },
   nextQuestion: () => {
     s!.pos++;
     ask();
@@ -176,6 +196,7 @@ function cardView(): string {
   return `${top('New vocabulary', s!.card, s!.cards.length)}
     <main class="stage"><span class="chip">${w.pos}</span>
       <div class="hero big"><h1 lang="ja">${plain(w.jp)}</h1>${hasKanji(w.id) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>
+      ${speakButton(spokenToken(w.jp), 'center')}
       ${example(w)}
       <div class="row card-nav"><button class="btn" data-a="prevCard" ${s!.card ? '' : 'disabled'}>${icon('back')} Previous</button><button class="btn gold" data-a="gotIt" data-focus>Got it ${icon('next')}</button></div>
       <button class="link" data-a="alreadyKnow">I already know this one</button></main>`;
@@ -187,6 +208,8 @@ const PROMPTS: Record<Mode, string> = {
   recall: 'Which word is it?',
   type: 'Type it in Japanese',
   sentence: 'Build the sentence',
+  listen: 'What does it mean?',
+  dictation: 'Build what you hear',
 };
 
 function questionView(): string {
@@ -194,20 +217,23 @@ function questionView(): string {
   const { word: w, mode } = q!;
   const done = result !== null;
   const asksJapanese = mode === 'meaning' || mode === 'reading';
-  const big = asksJapanese
-    ? `<h1 lang="ja">${mode === 'meaning' ? ruby(w.jp, state.furigana) : plain(w.jp)}</h1>`
+  const listening = isListening(mode);
+  const big = listening
+    ? `<h1 class="sr-only">Listen</h1><div class="listen">${speakButton(heard(q!), 'huge')}${speakButton(heard(q!), 'slow', SLOW, 'Slow')}</div>`
+    : asksJapanese
+    ? `<h1 lang="ja">${mode === 'meaning' ? ruby(w.jp, state.furigana) : plain(w.jp)}</h1>${mode === 'meaning' ? speakButton(spokenToken(w.jp)) : ''}`
     : `<h1 class="latin">${mode === 'sentence' ? w.sentence!.en : w.en}</h1>`;
-  const input = mode === 'sentence' ? tilesView() : mode === 'type' ? typeView() : choicesView();
+  const input = mode === 'sentence' || mode === 'dictation' ? tilesView() : mode === 'type' ? typeView() : choicesView();
   return `${top(s!.queue[s!.pos]!.again ? 'One more try' : 'Practice', s!.pos, s!.queue.length)}
     <main class="stage"><section class="card question">${big}<p class="prompt">${PROMPTS[mode]}</p>${input}
-      ${done ? '' : '<button class="link" data-a="skip">I don’t know</button>'}</section>
+      ${done ? '' : '<button class="link" data-a="skip">I don’t know</button>'}${listening && !done ? '<button class="link" data-a="cantListen">I can’t listen right now</button>' : ''}</section>
       ${done ? feedback() : ''}</main>`;
 }
 
 function choicesView(): string {
   const { q, picked, result } = s!;
   const label = (c: Word) =>
-    q!.mode === 'meaning' ? c.en : q!.mode === 'reading' ? readingLabel(q!, c) : `<span class="jp" lang="ja">${ruby(c.jp, state.furigana)}</span>`;
+    q!.mode === 'meaning' || q!.mode === 'listen' ? c.en : q!.mode === 'reading' ? readingLabel(q!, c) : `<span class="jp" lang="ja">${ruby(c.jp, state.furigana)}</span>`;
   return `<div class="choices">${q!.choices
     .map((c, i) => {
       const cls = result === null ? '' : c === q!.word ? 'right' : i === picked ? 'wrong' : 'dim';
@@ -233,7 +259,7 @@ const typeView = () =>
 const feedback = () => {
   const { q, result } = s!;
   return `<section class="card feedback ${result ? 'right' : 'wrong'}" role="status"><h2>${result ? 'Correct' : 'Not quite'}</h2>
-    <p class="answer">${wordBlock(q!.word)}<span>${q!.word.en}</span></p>${example(q!.word)}
+    <p class="answer">${wordBlock(q!.word)}<span>${q!.word.en}</span>${speakButton(spokenToken(q!.word.jp))}</p>${example(q!.word)}
     <button class="btn gold wide" data-a="nextQuestion" data-focus>Continue ${icon('next')}</button></section>`;
 };
 
@@ -250,6 +276,10 @@ function summary(): string {
 
 /** After each draw: show the typed text safely and put the keyboard where it's needed. */
 export function afterSessionDraw() {
+  if (s!.toPlay) {
+    s!.toPlay = false;
+    void say(heard(s!.q!), document.querySelector('.speak.huge'));
+  }
   const typed = document.querySelector('.typed');
   if (typed) typed.textContent = s!.typed || '–';
   document.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });

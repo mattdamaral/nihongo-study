@@ -1,8 +1,8 @@
 // Every screen except the lesson/practice session.
 import { DECKS, WORD_BY_ID, WORDS, wordsIn, type Deck, type DeckId, type Word } from '../data/words';
 import { IS_DEV, OTHER_VERSION_URL } from '../core/build';
-import { define, hasKanji, plain, ruby, sentenceRomaji, tokens, wordKana, wordRomaji } from '../core/jp';
-import { drawWords, questionCount, shuffle, type ModeChoice } from '../core/quiz';
+import { define, hasKanji, plain, ruby, sentenceRomaji, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
+import { canBuild, drawWords, questionCount, shuffle, type ModeChoice } from '../core/quiz';
 import { exportCode, importCode, SaveCodeError } from '../core/savecode';
 import {
   accuracy,
@@ -22,6 +22,8 @@ import {
 } from '../core/state';
 import { actions, bands, bar, closeSheet, go, icon, openSheet, percent, plural, refresh, replaceState, save, state, toast } from './app';
 import { playSound } from './sound';
+import { say, speakButton } from './speaker';
+import { canSpeak } from './speech';
 import { hasSession, startLesson, startPractice } from './session';
 
 const LESSON_SIZE = 5;
@@ -196,6 +198,7 @@ function wordSheet(w: Word): string {
   const s = state.words[w.id];
   return `<div class="split"><span class="chip">${w.pos}</span><span class="row">${saveButton(w)}<button class="icon-btn" data-a="closeSheet" aria-label="Close">${icon('close')}</button></span></div>
     <div class="hero"><h2 lang="ja">${plain(w.jp)}</h2>${hasKanji(w.id) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>
+    ${speakButton(spokenToken(w.jp), 'center')}
     ${example(w)}
     <p class="muted">${dueText(w)}</p>
     ${s ? `<div class="skills">${SKILLS.map((k) => skillRow(k, accuracy([s], [k]))).join('')}</div>` : ''}
@@ -206,16 +209,16 @@ function wordSheet(w: Word): string {
 
 /** A sentence whose words and particles can each be tapped for their meaning. */
 const tappable = (sentence: string) =>
-  `<p class="jp" lang="ja">${tokens(sentence)
+  `<div class="say-line"><p class="jp" lang="ja">${tokens(sentence)
     .map((t) => `<button class="tok" data-a="define" data-v="${t}" aria-expanded="false">${ruby(t, state.furigana)}</button>`)
-    .join('')}。</p><p class="definition" aria-live="polite"></p>`;
+    .join('')}。</p>${speakButton(spokenSentence(sentence))}</div><p class="definition" aria-live="polite"></p>`;
 
 export const example = (w: Word) =>
   w.sentence
     ? `<div class="example" data-sentence><span>Example sentence · tap a word</span>${tappable(w.sentence.jp)}${state.romaji ? `<small>${sentenceRomaji(w.sentence.jp)}</small>` : ''}<p>${w.sentence.en}</p></div>`
     : '';
 
-const SKILL_NAMES: Record<Skill, string> = { meaning: 'Meaning', reading: 'Reading', recall: 'Recall' };
+const SKILL_NAMES: Record<Skill, string> = { meaning: 'Meaning', reading: 'Reading', recall: 'Recall', listening: 'Listening' };
 const skillRow = (k: Skill, acc: number | null) => {
   const pct = Math.round((acc ?? 0) * 100);
   return `<div class="skill"><span>${SKILL_NAMES[k]}</span>${bar(pct, `${SKILL_NAMES[k]} accuracy`)}<b>${acc === null ? '–' : `${pct}%`}</b></div>`;
@@ -230,6 +233,12 @@ const MODES: [ModeChoice, string, string][] = [
   ['reading', 'Reading', 'Pick how it’s read'],
   ['type', 'Type it', 'Romaji or kana'],
   ['sentence', 'Build sentences', 'Put the pieces in order'],
+  ...(canSpeak
+    ? ([
+        ['listen', 'Listen to words', 'Hear it, pick the meaning'],
+        ['dictation', 'Listen to sentences', 'Hear it, rebuild it'],
+      ] satisfies [ModeChoice, string, string][])
+    : []),
 ];
 const setup = { sources: new Set<string>(), mode: 'mixed' as ModeChoice, size: 10, includeNew: false };
 
@@ -244,7 +253,7 @@ function wordsFrom(source: string, includeNew = false): Word[] {
 
 function practicePool(): Word[] {
   const words = [...new Set([...setup.sources].flatMap((id) => wordsFrom(id, setup.includeNew)))];
-  return setup.mode === 'sentence' ? words.filter((w) => w.sentence) : words;
+  return setup.mode === 'sentence' || setup.mode === 'dictation' ? words.filter(canBuild) : words;
 }
 
 const toggle = (action: string, value: string | number, on: boolean, label: string, sub = '', disabled = false) =>
@@ -330,6 +339,7 @@ Object.assign(actions, {
       box.innerHTML = '';
       return;
     }
+    if (canSpeak) void say(spokenToken(token), el);
     const d = define(token)!;
     const bare = token.replace('、', '');
     // No link during a session: the word sheet can start another one and lose this one.

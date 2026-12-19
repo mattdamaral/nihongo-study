@@ -49,5 +49,5 @@ export function speak(text: string, rate = 1, voice: SpeechSynthesisVoice | unde
 }
 
 export function stopSpeaking() {
-  if (canSpeak) speechSynthesis.cancel();
+  if (canSpeak && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }

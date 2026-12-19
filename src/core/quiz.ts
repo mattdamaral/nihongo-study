@@ -3,7 +3,7 @@ import { WORDS, type Word } from '../data/words';
 import { hasKanji, plain, sameSentence, toRomaji, tokens, wordKana, wordRomaji } from './jp';
 import { accuracy, isLearned, isWeak, SKILLS, type Skill, type State, type WordStat } from './state';
 
-export type Mode = 'meaning' | 'recall' | 'reading' | 'type' | 'sentence';
+export type Mode = 'meaning' | 'recall' | 'reading' | 'type' | 'sentence' | 'listen' | 'dictation';
 export type ModeChoice = Mode | 'mixed';
 
 /** Which tracked skill each kind of question counts toward. */
@@ -13,6 +13,8 @@ export const SKILL_OF: Record<Mode, Skill> = {
   recall: 'recall',
   type: 'recall',
   sentence: 'recall',
+  listen: 'listening',
+  dictation: 'listening',
 };
 
 export interface Question {
@@ -20,7 +22,7 @@ export interface Question {
   mode: Mode;
   /** Four options for the multiple-choice modes, otherwise empty. */
   choices: Word[];
-  /** Shuffled pieces for sentence mode, otherwise empty. */
+  /** Shuffled pieces for the sentence-building modes, otherwise empty. */
   tiles: string[];
 }
 
@@ -64,13 +66,22 @@ export function drawWords(s: State, words: Word[], size = 0, rng = Math.random):
 const MIN_TILES = 3;
 export const canBuild = (w: Word) => !!w.sentence && tokens(w.sentence.jp).length >= MIN_TILES;
 
-/** Mixed practice asks the weakest skill, and gets more active as the word gets stronger. */
-export function pickMode(w: Word, stat: WordStat | undefined, rng = Math.random): Mode {
+/**
+ * Mixed practice asks the weakest skill, and gets more active as the word gets stronger.
+ * `canListen` is false when there's no Japanese voice, or the person can't listen right now.
+ */
+export function pickMode(w: Word, stat: WordStat | undefined, canListen = false, rng = Math.random): Mode {
   if (!stat) return 'meaning';
   const tried = (k: Skill) => stat.skills[k][0] + stat.skills[k][1];
   const score = (k: Skill) => (stat.skills[k][0] + 1) / (stat.skills[k][0] + stat.skills[k][1] * 3 + 2);
+  const skills = SKILLS.filter((k) => k !== 'listening' || canListen);
+  const untried = skills.find((k) => tried(k) === 0);
+  // Words learned before listening existed all lack it; half the time is enough to catch up.
   const skill =
-    SKILLS.find((k) => tried(k) === 0) ?? shuffle(SKILLS, rng).sort((a, b) => score(a) - score(b) || tried(a) - tried(b))[0]!;
+    untried && (untried !== 'listening' || rng() < 0.5)
+      ? untried
+      : shuffle(skills.filter((k) => tried(k) > 0), rng).sort((a, b) => score(a) - score(b) || tried(a) - tried(b))[0]!;
+  if (skill === 'listening') return stat.box >= 2 && canBuild(w) && rng() < 0.5 ? 'dictation' : 'listen';
   if (skill !== 'recall') return skill;
   const options: Mode[] = ['recall'];
   if (stat.box >= 1 && canBuild(w)) options.push('sentence');
@@ -79,9 +90,9 @@ export function pickMode(w: Word, stat: WordStat | undefined, rng = Math.random)
 }
 
 export function makeQuestion(word: Word, wanted: Mode, s: State, rng = Math.random): Question {
-  const mode = wanted === 'sentence' && !canBuild(word) ? 'recall' : wanted;
+  const mode = canBuild(word) ? wanted : wanted === 'sentence' ? 'recall' : wanted === 'dictation' ? 'listen' : wanted;
   const q: Question = { word, mode, choices: [], tiles: [] };
-  if (mode === 'sentence') {
+  if (mode === 'sentence' || mode === 'dictation') {
     const answer = tokens(word.sentence!.jp);
     do q.tiles = shuffle(answer, rng);
     while (sameSentence(q.tiles.map(plain), answer.map(plain)));

@@ -67,6 +67,23 @@ export const sentenceRomaji = (s: string) =>
     .map((t) => (t === 'は' ? 'wa' : toRomaji(kana(t)).replace('、', ',')))
     .join(' ');
 
+// Written forms a voice could read another way (辛い: karai or tsurai), so it gets the kana instead.
+const AMBIGUOUS = new Set('家 私 何 日本 今日 明日 辛い 開ける 開けます 降ります 入る 入ります'.split(' '));
+
+/** What to give the voice for one word or sentence token said on its own. */
+export function spokenToken(markup: string): string {
+  const text = plain(markup).replace('、', '');
+  if (text === 'は') return 'わ';
+  if (text === 'を') return 'お';
+  // A lone kanji has several readings too. Longer words sound more natural from their kanji.
+  return AMBIGUOUS.has(text) || /^[一-龯]$/.test(text) ? kana(markup).replace('、', '') : text;
+}
+
+export const spokenSentence = (s: string) =>
+  tokens(s)
+    .map((t) => (AMBIGUOUS.has(plain(t)) ? kana(t) : plain(t)))
+    .join('') + '。';
+
 /** Meaning of one sentence token, for tap-to-define. */
 export function define(token: string): { en: string; word?: Word } | null {
   const text = plain(token).replace('、', '');
