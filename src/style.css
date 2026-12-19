@@ -310,7 +310,7 @@ kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
 .feedback.wrong { border-color: var(--bad); }
 .answer, .missed li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .answer .jp { font-size: 1.5rem; }
-.missed { list-style: none; padding: 0; display: grid; gap: 6px; }
+.missed { list-style: none; padding: 0; width: 100%; display: grid; gap: 10px; text-align: left; }
 .waves { position: fixed; bottom: 0; width: min(34vw, 400px); pointer-events: none; opacity: 0.75; }
 .waves-left { left: 0; }
 .waves-right { right: 0; transform: scaleX(-1); }
