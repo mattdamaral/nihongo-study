@@ -4,6 +4,7 @@ import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
 import { hush } from './ui/speaker';
+import { leaveTour, tourOnHome } from './ui/tour';
 import { fillVoices, voiceTest } from './ui/voicetest';
 import { clearSelection, deckPage, home, learn, library, practice, reading, restoreSearch, settings, stats } from './ui/views';
 
@@ -33,6 +34,7 @@ onRender(() => {
   const [page = '', arg = ''] = route();
   if (page === 'session' && hasSession()) {
     app.innerHTML = session();
+    leaveTour();
     afterSessionDraw();
     return;
   }
@@ -42,6 +44,8 @@ onRender(() => {
     <main class="page">${page === 'deck' ? deckPage(arg) : (SCREENS[page] ?? SCREENS[current])!()}</main></div>`;
   restoreSearch();
   fillVoices();
+  if (current === 'home') tourOnHome();
+  else leaveTour();
 });
 
 window.addEventListener('hashchange', () => {

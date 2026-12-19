@@ -214,6 +214,14 @@ dialog::backdrop { background: #020b13cc; }
 #toast { position: fixed; z-index: 20; top: calc(18px + var(--strip)); left: 50%; transform: translate(-50%, -90px); max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 12px; background: var(--ivory); color: var(--night); font-weight: 700; visibility: hidden; }
 #toast.is-open { transform: translate(-50%, 0); visibility: visible; }
 
+/* Tutorial */
+#tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; background: none; overflow: hidden; touch-action: none; }
+#tour::backdrop { background: none; }
+/* The huge shadow dims everything except the spotlight itself */
+.spot { position: absolute; border-radius: 16px; outline: 2px solid var(--gold); box-shadow: 0 0 0 200vmax #020b13a6; }
+.tip { position: absolute; width: min(340px, calc(100vw - 24px)); padding: 16px 18px; display: grid; gap: 12px; border-radius: var(--radius); background: var(--panel-2); border: 1px solid var(--teal); }
+.tip h2 { font-size: 1.2rem; margin: 2px 0 4px; }
+
 /* Session */
 .session { position: relative; min-height: calc(100dvh - var(--strip)); display: flex; flex-direction: column; }
 /* Fixed, so a page that grows longer doesn't shift the backdrop */
@@ -304,6 +312,9 @@ kbd { font: inherit; font-size: 0.75rem; color: var(--muted); }
   .choice { min-height: 52px; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .spot, .tip { transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease; }
+  #tour[open] { animation: tour-in 0.25s ease; }
+  @keyframes tour-in { from { opacity: 0; } }
   .select-bar, #toast { transition: transform 0.25s ease, visibility 0.25s; }
   .bar i { transition: width 0.3s ease; }
   .btn, .opt, .choice, .tile { transition: background 0.15s, border-color 0.15s; }
