@@ -1,4 +1,5 @@
 import './style.css';
+import { IS_DEV, OTHER_VERSION_URL } from './core/build';
 import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
@@ -16,6 +17,14 @@ const NAV: [string, string][] = [
   ['settings', 'Settings'],
 ];
 const SCREENS: Record<string, () => string> = { home, learn, practice, reading, library, stats, settings };
+
+if (IS_DEV) {
+  // Stays above every screen, so the dev copy is never mistaken for the live one.
+  document.documentElement.classList.add('is-dev');
+  document.title = 'DEV · Nihongo Study';
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = '#f2935c';
+  app.insertAdjacentHTML('beforebegin', `<aside class="dev-strip" aria-label="Dev version"><b>DEV</b><span>Test version</span><a href="${OTHER_VERSION_URL}">Switch to main</a></aside>`);
+}
 
 onRender(() => {
   const [page = '', arg = ''] = route();

@@ -1,5 +1,6 @@
 // Every screen except the lesson/practice session.
 import { DECKS, WORD_BY_ID, WORDS, wordsIn, type Deck, type DeckId, type Word } from '../data/words';
+import { IS_DEV, OTHER_VERSION_URL } from '../core/build';
 import { define, hasKanji, plain, ruby, sentenceRomaji, tokens, wordKana, wordRomaji } from '../core/jp';
 import { shuffle, type ModeChoice } from '../core/quiz';
 import { exportCode, importCode, SaveCodeError } from '../core/savecode';
@@ -401,6 +402,13 @@ export const settings = () =>
     <p class="muted">Copy your save code here, then paste it in the app on the other device. Loading a code replaces the progress there.</p>
     <textarea id="code" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here"></textarea>
     <div class="row"><button class="btn gold" data-a="copyCode">Copy my code</button><button class="btn" data-a="loadCode">Load this code</button></div></section>
+  <section class="card"><h3>App version: ${IS_DEV ? 'dev' : 'main'}</h3>
+    <p class="muted">${
+      IS_DEV
+        ? 'You’re testing new features. Progress here is separate, so your main progress is safe.'
+        : 'Dev has new features still being tested. It starts with a copy of your progress and never changes this one.'
+    }</p>
+    <a class="btn" href="${OTHER_VERSION_URL}">Switch to ${IS_DEV ? 'main' : 'dev'} ${icon('next')}</a></section>
   <section class="card"><h3>Start over</h3><p class="muted">Erases all progress in this browser.</p><button class="btn" data-a="reset">Erase progress</button></section>`;
 
 Object.assign(actions, {
