@@ -20,7 +20,7 @@ import {
   type Skill,
 } from '../core/state';
 import { actions, bands, bar, closeSheet, go, icon, openSheet, percent, plural, refresh, replaceState, save, state, toast } from './app';
-import { startLesson, startPractice } from './session';
+import { hasSession, startLesson, startPractice } from './session';
 
 const LESSON_SIZE = 5;
 
@@ -202,9 +202,15 @@ function wordSheet(w: Word): string {
       ${s ? `<button class="btn" data-a="forget" data-v="${w.id}">Start over</button>` : ''}</div>`;
 }
 
+/** A sentence whose words and particles can each be tapped for their meaning. */
+const tappable = (sentence: string) =>
+  `<p class="jp" lang="ja">${tokens(sentence)
+    .map((t) => `<button class="tok" data-a="define" data-v="${t}" aria-expanded="false">${ruby(t, state.furigana)}</button>`)
+    .join('')}。</p><p class="definition" aria-live="polite"></p>`;
+
 export const example = (w: Word) =>
   w.sentence
-    ? `<div class="example"><span>Example sentence</span><p class="jp" lang="ja">${ruby(w.sentence.jp.replace(/ /g, ''), state.furigana)}。</p>${state.romaji ? `<small>${sentenceRomaji(w.sentence.jp)}</small>` : ''}<p>${w.sentence.en}</p></div>`
+    ? `<div class="example" data-sentence><span>Example sentence · tap a word</span>${tappable(w.sentence.jp)}${state.romaji ? `<small>${sentenceRomaji(w.sentence.jp)}</small>` : ''}<p>${w.sentence.en}</p></div>`
     : '';
 
 const SKILL_NAMES: Record<Skill, string> = { meaning: 'Meaning', reading: 'Reading', recall: 'Recall' };
@@ -291,9 +297,7 @@ export function reading(): string {
     <div class="opts">${DECKS.map((d) => toggle('readingDeck', d.id, d.id === readingDeck, d.name)).join('')}</div>
     <div class="sentences">${words
       .map(
-        (w) => `<article class="card sentence"><p class="jp" lang="ja">${tokens(w.sentence!.jp)
-          .map((t) => `<button class="tok" data-a="define" data-v="${t}">${ruby(t, state.furigana)}</button>`)
-          .join('')}。</p><p class="definition" aria-live="polite"></p>
+        (w) => `<article class="card sentence" data-sentence>${tappable(w.sentence!.jp)}
           <details><summary>Translation</summary>${state.romaji ? `<small>${sentenceRomaji(w.sentence!.jp)}</small>` : ''}<p>${w.sentence!.en}</p></details></article>`,
       )
       .join('')}</div>`;
@@ -305,12 +309,20 @@ Object.assign(actions, {
     refresh();
   },
   define: (token: string, el: HTMLElement) => {
-    const card = el.closest('.sentence')!;
-    card.querySelectorAll('.tok.on').forEach((t) => t.classList.remove('on'));
-    el.classList.add('on');
+    const sentence = el.closest('[data-sentence]')!;
+    const open = el.getAttribute('aria-expanded') === 'false';
+    sentence.querySelectorAll('.tok').forEach((t) => t.setAttribute('aria-expanded', String(t === el && open)));
+    const box = sentence.querySelector('.definition')!;
+    if (!open) {
+      box.innerHTML = '';
+      return;
+    }
     const d = define(token)!;
-    card.querySelector('.definition')!.innerHTML =
-      `<b lang="ja">${ruby(token.replace('、', ''))}</b> ${d.en}${d.word ? ` <button class="link" data-a="word" data-v="${d.word.id}">Open word</button>` : ''}`;
+    const bare = token.replace('、', '');
+    // No link during a session: the word sheet can start another one and lose this one.
+    const link = d.word && !hasSession();
+    box.innerHTML =
+      `<b lang="ja">${ruby(bare)}</b> ${state.romaji ? `<small>${sentenceRomaji(bare)}</small> ` : ''}${d.en}${link ? ` <button class="link" data-a="word" data-v="${d.word!.id}">Open word</button>` : ''}`;
   },
 } satisfies typeof actions);
 
