@@ -66,6 +66,21 @@ export function drawWords(s: State, words: Word[], size = 0, rng = Math.random):
 const MIN_TILES = 3;
 export const canBuild = (w: Word) => !!w.sentence && tokens(w.sentence.jp).length >= MIN_TILES;
 
+/** Sentence modes need a sentence long enough to take apart; the others work for any word. */
+export const canAsk = (w: Word, mode: Mode) => (mode !== 'sentence' && mode !== 'dictation') || canBuild(w);
+
+/** Spreads the chosen question types evenly over `words`. A word that comes up twice gets two types if it can. */
+export function assignModes(words: Word[], modes: Mode[], rng = Math.random): Mode[] {
+  const used = new Map<string, number>();
+  const count = (key: string) => used.get(key) ?? 0;
+  return words.map((w) => {
+    const options = shuffle(modes.filter((m) => canAsk(w, m)), rng);
+    const mode = options.sort((a, b) => count(w.id + a) - count(w.id + b) || count(a) - count(b))[0] ?? modes[0]!;
+    for (const key of [mode, w.id + mode]) used.set(key, count(key) + 1);
+    return mode;
+  });
+}
+
 /**
  * Mixed practice asks the weakest skill, and gets more active as the word gets stronger.
  * `canListen` is false when there's no Japanese voice, or the person can't listen right now.

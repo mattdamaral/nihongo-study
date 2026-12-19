@@ -2,7 +2,7 @@
 import { DECKS, WORD_BY_ID, WORDS, wordsIn, type Deck, type DeckId, type Word } from '../data/words';
 import { IS_DEV, OTHER_VERSION_URL } from '../core/build';
 import { define, hasKanji, plain, ruby, sentenceRomaji, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
-import { canBuild, drawWords, questionCount, shuffle, type ModeChoice } from '../core/quiz';
+import { canAsk, drawWords, questionCount, shuffle, type Mode } from '../core/quiz';
 import { exportCode, importCode, SaveCodeError } from '../core/savecode';
 import {
   accuracy,
@@ -156,7 +156,7 @@ Object.assign(actions, {
   studySelected: (how: string) => {
     const words = WORDS.filter((w) => selected.has(w.id));
     if (how === 'learn') startLesson(words);
-    else startPractice(shuffle(words), 'mixed');
+    else startPractice(shuffle(words));
   },
   toggleSaved: (id: string, el: HTMLElement) => {
     const on = !state.saved.includes(id);
@@ -169,7 +169,7 @@ Object.assign(actions, {
   practiceWord: (id: string) => {
     closeSheet();
     const w = WORD_BY_ID.get(id)!;
-    startPractice([w, w, w], 'mixed');
+    startPractice([w, w, w]);
   },
   known: (id: string) => {
     markKnown(state, id);
@@ -226,8 +226,7 @@ const skillRow = (k: Skill, acc: number | null) => {
 
 // --- Practice: pick what, how and how many ---
 
-const MODES: [ModeChoice, string, string][] = [
-  ['mixed', 'Mixed', 'Your weakest skill for each word'],
+const MODES: [Mode, string, string][] = [
   ['meaning', 'Japanese → English', 'Pick the meaning'],
   ['recall', 'English → Japanese', 'Pick the word'],
   ['reading', 'Reading', 'Pick how it’s read'],
@@ -237,10 +236,11 @@ const MODES: [ModeChoice, string, string][] = [
     ? ([
         ['listen', 'Listen to words', 'Hear it, pick the meaning'],
         ['dictation', 'Listen to sentences', 'Hear it, rebuild it'],
-      ] satisfies [ModeChoice, string, string][])
+      ] satisfies [Mode, string, string][])
     : []),
 ];
-const setup = { sources: new Set<string>(), mode: 'mixed' as ModeChoice, size: 10, includeNew: false };
+/** No modes picked means mixed. */
+const setup = { sources: new Set<string>(), modes: new Set<Mode>(), size: 10, includeNew: false };
 
 /** Words for a practice source. Decks and saved words give only learned ones unless `includeNew` is on. */
 function wordsFrom(source: string, includeNew = false): Word[] {
@@ -253,7 +253,7 @@ function wordsFrom(source: string, includeNew = false): Word[] {
 
 function practicePool(): Word[] {
   const words = [...new Set([...setup.sources].flatMap((id) => wordsFrom(id, setup.includeNew)))];
-  return setup.mode === 'sentence' || setup.mode === 'dictation' ? words.filter(canBuild) : words;
+  return setup.modes.size ? words.filter((w) => [...setup.modes].some((m) => canAsk(w, m))) : words;
 }
 
 const toggle = (action: string, value: string | number, on: boolean, label: string, sub = '', disabled = false) =>
@@ -277,7 +277,8 @@ export function practice(): string {
     <section class="card"><h3>What</h3><div class="opts">${lists.map(([id, name]) => source(id, name)).join('')}</div>
       <div class="opts">${DECKS.map((d) => source(d.id, d.name)).join('')}</div>
       <div class="opts">${toggle('includeNew', '', setup.includeNew, 'Include new words', setup.includeNew ? 'On: categories and saved words show everything' : 'Off: only words you’ve learned')}</div></section>
-    <section class="card"><h3>How</h3><div class="opts wide">${MODES.map(([m, name, sub]) => toggle('mode', m, setup.mode === m, name, sub)).join('')}</div></section>
+    <section class="card"><h3>How</h3><p class="muted">Mixed, or pick one or more types.</p>
+      <div class="opts wide">${toggle('mode', '', !setup.modes.size, 'Mixed', 'All types, weakest skill first')}${MODES.map(([m, name, sub]) => toggle('mode', m, setup.modes.has(m), name, sub)).join('')}</div></section>
     <section class="card"><h3>How many</h3><div class="opts">${[10, 20, 0].map((x) => toggle('size', x, setup.size === x, x ? String(x) : 'All')).join('')}</div></section>
     ${
       n
@@ -294,7 +295,8 @@ Object.assign(actions, {
     refresh();
   },
   mode: (m: string) => {
-    setup.mode = m as ModeChoice;
+    if (!m) setup.modes.clear();
+    else if (!setup.modes.delete(m as Mode)) setup.modes.add(m as Mode);
     refresh();
   },
   size: (n: string) => {
@@ -305,8 +307,8 @@ Object.assign(actions, {
     setup.includeNew = !setup.includeNew;
     refresh();
   },
-  startPractice: () => startPractice(drawWords(state, practicePool(), setup.size), setup.mode),
-  practiceSet: (id: string) => startPractice(drawWords(state, wordsFrom(id)), 'mixed'),
+  startPractice: () => startPractice(drawWords(state, practicePool(), setup.size), [...setup.modes]),
+  practiceSet: (id: string) => startPractice(drawWords(state, wordsFrom(id))),
 } satisfies typeof actions);
 
 // --- Reading: sentences with tap-to-define ---

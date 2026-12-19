@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GLOSS, WORDS } from '../src/data/words';
 import { define, hasKanji, kana, plain, sameSentence, sentenceRomaji, spokenSentence, spokenToken, tokens, toRomaji, wordRomaji } from '../src/core/jp';
-import { checkTyped, drawWords, makeQuestion, questionCount, pickMode, readingLabel } from '../src/core/quiz';
+import { assignModes, checkTyped, drawWords, makeQuestion, questionCount, pickMode, readingLabel } from '../src/core/quiz';
 import { exportCode, importCode } from '../src/core/savecode';
 import { answer, dayStreak, defaultState, introduce, isDue, isWeak, localDay, markKnown, parseState } from '../src/core/state';
 
@@ -119,6 +119,13 @@ describe('quiz', () => {
     expect(modes(false)).not.toContain('listen');
     expect(makeQuestion(word('水'), 'dictation', s).tiles).toHaveLength(3);
     expect(makeQuestion(word('こんにちは'), 'dictation', s).mode).toBe('listen');
+  });
+  it('spreads the picked question types evenly', () => {
+    const words = WORDS.filter((w) => w.deck === 'food').slice(0, 10);
+    const modes = assignModes(words, ['listen', 'dictation']);
+    expect(modes.filter((m) => m === 'listen')).toHaveLength(5);
+    expect(new Set(assignModes([word('水'), word('水')], ['listen', 'dictation'])).size).toBe(2);
+    expect(assignModes([word('こんにちは'), word('はい')], ['listen', 'dictation'])).toEqual(['listen', 'listen']);
   });
   it('asks untried skills first', () => {
     const s = defaultState();

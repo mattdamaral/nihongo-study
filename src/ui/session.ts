@@ -1,7 +1,7 @@
 // A study session: word cards first (lessons only), then questions, then a summary.
 import type { Word } from '../data/words';
 import { hasKanji, plain, ruby, sameSentence, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
-import { checkTyped, makeQuestion, pickMode, readingLabel, shuffle, SKILL_OF, type Mode, type ModeChoice, type Question } from '../core/quiz';
+import { assignModes, canAsk, checkTyped, makeQuestion, pickMode, readingLabel, shuffle, SKILL_OF, type Mode, type ModeChoice, type Question } from '../core/quiz';
 import { answer, introduce, markKnown } from '../core/state';
 import { actions, bar, go, icon, percent, plural, save, state, waves } from './app';
 import { playSound } from './sound';
@@ -17,6 +17,8 @@ interface Item {
 }
 
 interface Session {
+  /** Question types picked in Practice; empty means mixed. */
+  modes: Mode[];
   cards: Word[];
   /** Position in the cards; past the end means the questions have started. */
   card: number;
@@ -43,9 +45,10 @@ let s: Session | null = null;
 export const hasSession = () => s !== null;
 export const endSession = () => void (s = null);
 
-function begin(cards: Word[], queue: Item[]) {
+function begin(cards: Word[], queue: Item[], modes: Mode[] = []) {
   if (!cards.length && !queue.length) return;
   s = {
+    modes,
     cards,
     card: 0,
     known: new Set(),
@@ -68,21 +71,26 @@ function begin(cards: Word[], queue: Item[]) {
 
 /** Shows the words as cards, then asks about them. */
 export const startLesson = (words: Word[]) => begin(words, []);
-export const startPractice = (words: Word[], mode: ModeChoice) =>
-  begin(
-    [],
-    words.map((word) => ({ word, mode })),
-  );
+/** Asks about `words` with the given question types, or a mix of all of them if none are given. */
+export function startPractice(words: Word[], modes: Mode[] = []) {
+  const each = modes.length ? assignModes(words, modes) : [];
+  begin([], words.map((word, i) => ({ word, mode: each[i] ?? 'mixed' })), modes);
+}
 
 const isListening = (mode: ModeChoice) => mode === 'listen' || mode === 'dictation';
 const canListen = () => !s!.quiet && japaneseVoices().length > 0;
 
+function modeFor({ word, mode }: Item): Mode {
+  if (mode !== 'mixed' && !(isListening(mode) && s!.quiet)) return mode;
+  // Can't listen right now: use the other types that were picked, if any.
+  const others = mode === 'mixed' ? [] : s!.modes.filter((m) => !isListening(m) && canAsk(word, m));
+  return shuffle(others)[0] ?? pickMode(word, state.words[word.id], canListen());
+}
+
 function ask() {
   stopSpeaking();
   const item = s!.queue[s!.pos];
-  const choose = item && (item.mode === 'mixed' || (isListening(item.mode) && s!.quiet));
-  const mode = choose ? pickMode(item.word, state.words[item.word.id], canListen()) : (item?.mode as Mode | undefined);
-  const q = item ? makeQuestion(item.word, mode!, state) : null;
+  const q = item ? makeQuestion(item.word, modeFor(item), state) : null;
   Object.assign(s!, { q, picked: null, built: [], typed: '', result: null, toPlay: !!q && isListening(q.mode) });
 }
 
@@ -167,7 +175,7 @@ Object.assign(actions, {
     ask();
     go('session');
   },
-  retryMissed: () => startPractice(shuffle([...s!.missed]), 'mixed'),
+  retryMissed: () => startPractice(shuffle([...s!.missed]), s!.modes),
 } satisfies typeof actions);
 
 document.addEventListener('submit', (e) => {
