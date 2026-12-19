@@ -413,6 +413,7 @@ export const settings = () =>
     <p class="muted">Copy your save code here, then paste it in the app on the other device. Loading a code replaces the progress there.</p>
     <textarea id="code" rows="3" spellcheck="false" aria-label="Save code" placeholder="Paste a save code here"></textarea>
     <div class="row"><button class="btn gold" data-a="copyCode">Copy my code</button><button class="btn" data-a="loadCode">Load this code</button></div></section>
+  ${IS_DEV ? `<section class="card"><h3>Voice test</h3><p class="muted">Hear your phone’s built-in Japanese voice.</p><button class="btn" data-a="go" data-v="voice">Open voice test ${icon('next')}</button></section>` : ''}
   <section class="card"><h3>App version: ${IS_DEV ? 'dev' : 'main'}</h3>
     <p class="muted">${
       IS_DEV

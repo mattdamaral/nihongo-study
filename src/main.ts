@@ -3,6 +3,8 @@ import { IS_DEV, OTHER_VERSION_URL } from './core/build';
 import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
+import { stopSpeaking } from './ui/speech';
+import { fillVoices, voiceTest } from './ui/voicetest';
 import { clearSelection, deckPage, home, learn, library, practice, reading, restoreSearch, settings, stats } from './ui/views';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -19,6 +21,7 @@ const NAV: [string, string][] = [
 const SCREENS: Record<string, () => string> = { home, learn, practice, reading, library, stats, settings };
 
 if (IS_DEV) {
+  SCREENS.voice = voiceTest;
   // Stays above every screen, so the dev copy is never mistaken for the live one.
   document.documentElement.classList.add('is-dev');
   document.title = 'DEV · Nihongo Study';
@@ -33,15 +36,17 @@ onRender(() => {
     afterSessionDraw();
     return;
   }
-  const current = page === 'deck' ? 'learn' : SCREENS[page] ? page : 'home';
+  const current = page === 'deck' ? 'learn' : page === 'voice' ? 'settings' : SCREENS[page] ? page : 'home';
   app.innerHTML = `<div class="shell"><nav class="nav" aria-label="Main"><div class="brand"><i></i><div><b lang="ja">日本語</b><span>Nihongo Study</span></div></div>
     ${NAV.map(([id, name]) => `<a href="#/${id}" class="nav-${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id)}<span>${name}</span></a>`).join('')}${bands()}</nav>
-    <main class="page">${page === 'deck' ? deckPage(arg) : SCREENS[current]!()}</main></div>`;
+    <main class="page">${page === 'deck' ? deckPage(arg) : (SCREENS[page] ?? SCREENS[current])!()}</main></div>`;
   restoreSearch();
+  fillVoices();
 });
 
 window.addEventListener('hashchange', () => {
   clearSelection();
+  stopSpeaking();
   if (route()[0] !== 'session') endSession();
   refresh();
   window.scrollTo(0, 0);

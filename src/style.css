@@ -163,6 +163,18 @@ summary { color: var(--teal); cursor: pointer; padding: 6px 0; width: fit-conten
 ::placeholder { color: var(--muted); opacity: 1; }
 textarea { margin: 12px 0; resize: vertical; word-break: break-all; }
 
+/* Voice test */
+.voice-status { color: var(--bad); font-weight: 700; }
+.voice-status:empty { display: none; }
+.voice-test { display: grid; gap: 10px; }
+.say { flex: 1 1 130px; justify-content: flex-start; padding: 10px 14px; text-align: left; }
+.say b { display: block; font-size: 1.25rem; line-height: 1.4; }
+.say .icon { color: var(--teal); }
+.btn.playing { border-color: var(--gold); background: var(--ocean); color: var(--ivory); }
+.btn.playing .icon { color: var(--gold); }
+.own { margin-top: 12px; }
+#voices { display: grid; gap: 10px; margin-top: 4px; }
+
 /* Stats */
 .skills { display: grid; gap: 12px; margin: 14px 0; }
 .skill { display: grid; grid-template-columns: 130px 1fr 48px; gap: 12px; align-items: center; }
