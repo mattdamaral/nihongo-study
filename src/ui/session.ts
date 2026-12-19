@@ -5,7 +5,7 @@ import { assignModes, canAsk, checkTyped, makeQuestion, pickMode, readingLabel, 
 import { answer, introduce, markKnown } from '../core/state';
 import { actions, bar, go, icon, percent, plural, save, state, waves } from './app';
 import { playSound } from './sound';
-import { hush, sayAll, SLOW, speakButton, type Line } from './speaker';
+import { hush, sayAll, SLOW, speakButton } from './speaker';
 import { japaneseVoices } from './speech';
 import { example, wordBlock } from './views';
 
@@ -115,10 +115,8 @@ function playCue(cue: Session['cue']) {
   }
   if (!cue || !state.autoplay || quiet || !japaneseVoices().length) return;
   if (cue === 'card') {
-    const w = cards[card]!;
-    const lines: Line[] = [{ text: spokenToken(w.jp), el: find('.speak.center') }];
-    if (w.sentence) lines.push({ text: spokenSentence(w.sentence.jp), el: find('.example .speak') });
-    void sayAll(lines, { auto: true });
+    // Just the word: the example sentence has its own button.
+    void sayAll([{ text: spokenToken(cards[card]!.jp), el: find('.speak.center') }], { auto: true });
   } else if (cue === 'question') {
     if (q!.mode === 'meaning') void sayAll([{ text: spoken(q!), el: find('.question .speak') }], { auto: true });
   } else if (q!.mode !== 'meaning' && !isListening(q!.mode)) {
