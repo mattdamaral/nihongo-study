@@ -4,8 +4,9 @@
 export interface Shelf {
   id: string;
   name: string;
-  jp: string;
-  /** Word ids, in the order the panel goes through them. */
+  /** Id of the word for the shelf itself. It can also be one of the things on it. */
+  title: string;
+  /** Word ids of the things on it, in the order the panel goes through them. */
   words: string[];
 }
 
@@ -24,15 +25,15 @@ export const SCENES: Scene[] = [
     jp: 'コンビニ',
     about: 'Drinks, snacks, hot food and the register',
     shelves: [
-      { id: 'drinks', name: 'Drinks', jp: '飲[の]み物[もの]', words: ['水', 'お茶', 'コーラ', 'ジュース', 'コーヒー', '牛乳', 'ビール'] },
-      { id: 'daily', name: 'Everyday items', jp: '日用品[にちようひん]', words: ['雑誌', 'マスク', 'ティッシュ', '電池', '歯ブラシ', '傘'] },
-      { id: 'bread', name: 'Bread', jp: 'パン', words: ['食パン', 'パン', 'メロンパン', 'カレーパン', 'あんパン'] },
-      { id: 'atm', name: 'Cash & copies', jp: 'ATM', words: ['カード', '現金', 'コピー機', 'ゴミ箱'] },
-      { id: 'register', name: 'Register', jp: 'レジ', words: ['肉まん', '唐揚げ', 'おでん', 'レジ', '店員', 'レシート', 'お箸', '袋'] },
-      { id: 'snacks', name: 'Snacks', jp: 'お菓子[かし]', words: ['ポテトチップス', 'チョコレート', 'クッキー', 'せんべい', '飴', 'ガム', 'お菓子'] },
-      { id: 'noodles', name: 'Instant noodles', jp: 'カップ麺[めん]', words: ['カップ麺', 'ラーメン', '焼きそば', 'うどん', '味噌汁'] },
-      { id: 'bento', name: 'Bento', jp: 'お弁当[べんとう]', words: ['おにぎり', 'サンドイッチ', 'サラダ', 'お弁当', '寿司', 'そば'] },
-      { id: 'frozen', name: 'Frozen', jp: '冷凍[れいとう]', words: ['アイスクリーム', '氷', '冷凍食品'] },
+      { id: 'drinks', name: 'Drinks', title: '飲み物', words: ['水', 'お茶', 'コーラ', 'ジュース', 'コーヒー', '牛乳', 'ビール'] },
+      { id: 'daily', name: 'Everyday items', title: '日用品', words: ['雑誌', 'マスク', 'ティッシュ', '電池', '歯ブラシ', '傘'] },
+      { id: 'bread', name: 'Bread', title: 'パン', words: ['食パン', 'パン', 'メロンパン', 'カレーパン', 'あんパン'] },
+      { id: 'atm', name: 'Cash & copies', title: 'ATM', words: ['カード', '現金', 'コピー機', 'ゴミ箱'] },
+      { id: 'register', name: 'Register', title: 'レジ', words: ['肉まん', '唐揚げ', 'おでん', 'レジ', '店員', 'レシート', 'お箸', '袋'] },
+      { id: 'snacks', name: 'Snacks', title: 'お菓子', words: ['ポテトチップス', 'チョコレート', 'クッキー', 'せんべい', '飴', 'ガム', 'お菓子'] },
+      { id: 'noodles', name: 'Instant noodles', title: 'カップ麺', words: ['カップ麺', 'ラーメン', '焼きそば', 'うどん', '味噌汁'] },
+      { id: 'bento', name: 'Bento', title: 'お弁当', words: ['おにぎり', 'サンドイッチ', 'サラダ', 'お弁当', '寿司', 'そば'] },
+      { id: 'frozen', name: 'Frozen food', title: '冷凍食品', words: ['アイスクリーム', '氷', '冷凍食品'] },
     ],
   },
   { id: 'hotel', name: 'Hotel', jp: 'ホテル', about: 'Check-in, your room and breakfast', shelves: [] },

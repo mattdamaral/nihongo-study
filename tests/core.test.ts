@@ -146,6 +146,7 @@ describe('quiz', () => {
     for (const t of ['食べる', 'たべる', 'Taberu ']) expect(checkTyped(word('食べる'), t), t).toBe(true);
     for (const t of ['konnichiwa', 'こんにちは', 'konnichiha']) expect(checkTyped(word('こんにちは'), t), t).toBe(true);
     for (const t of ['kore o kudasai', 'kore wo kudasai']) expect(checkTyped(word('これをください'), t), t).toBe(true);
+    for (const t of ['atm', 'エーティーエム', 'eetiiemu']) expect(checkTyped(word('ATM'), t), t).toBe(true);
     expect(checkTyped(word('いいえ'), 'ie')).toBe(false);
     expect(checkTyped(word('水'), '')).toBe(false);
     expect(checkTyped(word('水'), 'misu')).toBe(false);

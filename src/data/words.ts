@@ -258,6 +258,8 @@ export const WORDS: Word[] = [
     ['嫌[きら]い', 'disliked / to dislike', '魚[さかな] が 嫌[きら]い です', 'I don’t like fish.'],
   ]),
   ...deck('konbini', 'noun', [
+    ['日用品[にちようひん]', 'everyday items', 'スーパー で 日用品[にちようひん] を 買[か]います', 'I buy everyday items at the supermarket.'],
+    ['ATM[エーティーエム]', 'ATM / cash machine', 'ATM[エーティーエム] は どこ です か', 'Where is the ATM?'],
     ['おにぎり', 'rice ball', 'おにぎり を 二[ふた]つ 買[か]います', 'I buy two rice balls.'],
     ['サンドイッチ', 'sandwich', '朝[あさ] は サンドイッチ を 食[た]べます', 'In the morning, I eat a sandwich.'],
     ['サラダ', 'salad', '毎日[まいにち] サラダ を 食[た]べます', 'I eat salad every day.'],

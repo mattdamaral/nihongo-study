@@ -10,7 +10,7 @@ const ART = { konbini: konbini() };
 describe('scenes', () => {
   it('lists places with unique ids and readings, and opens only the drawn ones', () => {
     expect(new Set(SCENES.map((s) => s.id)).size).toBe(SCENES.length);
-    for (const s of SCENES) for (const { jp } of [s, ...s.shelves]) expect(hasKanji(kana(jp)), jp).toBe(false);
+    for (const s of SCENES) expect(hasKanji(kana(s.jp)), s.jp).toBe(false);
     expect(SCENES.filter((s) => s.shelves.length).map((s) => s.id)).toEqual(Object.keys(ART));
   });
 
@@ -21,6 +21,7 @@ describe('scenes', () => {
 
     it(`${scene.id}: has a real word and one drawing for everything on its shelves`, () => {
       expect(new Set(words).size).toBe(words.length);
+      for (const s of scene.shelves) expect(WORD_BY_ID.has(s.title), s.title).toBe(true);
       for (const id of words) {
         expect(WORD_BY_ID.has(id), id).toBe(true);
         expect(times(`data-good="${id}"`), id).toBe(1);

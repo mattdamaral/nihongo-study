@@ -93,6 +93,7 @@ const ICONS: Record<string, string> = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  more: '<path d="m9 6 6 6-6 6"/>',
   check: '<path d="m5 12 5 5 9-11"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   save: '<path d="M6 4h12v16l-6-4-6 4z"/>',

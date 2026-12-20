@@ -159,8 +159,12 @@ rt { font-size: 0.5em; color: var(--teal); font-weight: 500; }
 .is-open .halo { visibility: visible; opacity: 0.85; }
 .is-open .good { cursor: pointer; }
 .is-open .good:is(.is-on, :focus-visible) .halo { fill: #fff6cf; stroke: #fff6cf; stroke-width: 15; opacity: 1; animation: none; }
-.scene-title { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 8px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 99px; background: #061826dd; white-space: nowrap; pointer-events: none; font-size: 0.9rem; }
-.is-zoomed .scene-title { border-color: var(--teal); }
+.scene-title { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); white-space: nowrap; font-size: 0.9rem; pointer-events: none; }
+.scene-title > * { display: flex; align-items: baseline; gap: 8px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 99px; background: #061826dd; }
+.scene-title button { pointer-events: auto; min-height: 44px; padding-right: 10px; border-color: var(--teal); }
+.scene-title button:hover, .scene-title button[aria-expanded='true'] { background: var(--ocean); }
+.scene-title .icon { align-self: center; width: 18px; height: 18px; color: var(--teal); }
+.scene-title button[aria-expanded='true'] .icon { transform: rotate(90deg); color: var(--ivory); }
 .scene-title b { font-size: 1.15rem; }
 .scene-names { display: none; }
 .has-names .scene-names { display: block; }
@@ -182,6 +186,8 @@ rt { font-size: 0.5em; color: var(--teal); font-weight: 500; }
 .good-panel .count { min-width: 52px; text-align: center; color: var(--ivory); }
 .good-main { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
 .picture { width: 88px; height: 88px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--ocean); }
+.picture.several { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.several .picture { width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background: none; }
 .good-main .kana, .good-main .romaji { color: var(--teal); line-height: 1.35; }
 .good-main h2 { overflow-wrap: anywhere; }
 

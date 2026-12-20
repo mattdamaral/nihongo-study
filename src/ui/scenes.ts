@@ -1,10 +1,10 @@
 // The Scenes tab: a list of places, and a drawing of each one to explore.
-// The address says what's open: scenes/<place>/<shelf>/<product number>.
+// The address says what's open: scenes/<place>/<shelf>/<product number>, or /name for the shelf's own word.
 import { goodPicture, konbini, type Art } from '../art/konbini';
 import type { Box } from '../art/iso';
 import { SCENE_BY_ID, SCENES, type Scene, type Shelf } from '../data/scenes';
 import { WORD_BY_ID, type Word } from '../data/words';
-import { hasKanji, plain, ruby, spokenToken, wordKana, wordRomaji } from '../core/jp';
+import { hasReading, plain, ruby, spokenToken, wordKana, wordRomaji } from '../core/jp';
 import { drawWords } from '../core/quiz';
 import { isLearned } from '../core/state';
 import { actions, bar, go, icon, percent, plural, refresh, route, state } from './app';
@@ -18,7 +18,9 @@ const LESSON_SIZE = 5;
 /** Space left around a shelf when zoomed in. */
 const MARGIN = 1.12;
 
-const wordsOf = (shelves: Shelf[]): Word[] => shelves.flatMap((s) => s.words.map((id) => WORD_BY_ID.get(id)!));
+/** Everything to learn on some shelves: their names and what's on them. */
+const wordsOf = (shelves: Shelf[]): Word[] => [...new Set(shelves.flatMap((s) => [s.title, ...s.words]))].map((id) => WORD_BY_ID.get(id)!);
+const titleOf = (s: Shelf) => WORD_BY_ID.get(s.title)!;
 const learnedIn = (words: Word[]) => words.filter((w) => isLearned(state, w)).length;
 
 /** Not saved: the names start hidden, so there's something to find. */
@@ -47,8 +49,8 @@ function scenePage(s: Scene): string {
   const { svg } = ART[s.id]!();
   return `${title(s.name, `<span lang="ja">${plain(s.jp)}</span>`, `<button class="icon-btn" data-a="sceneUp" aria-label="Back">${icon('back')}</button>`)}
     <div class="scene-wrap"><div class="scene" id="scene" data-scene="${s.id}" data-a="scene" data-v=""><svg class="scene-art" aria-label="${s.name}">${svg}</svg>
-      <div class="scene-names" aria-hidden="true">${s.shelves.map((x) => `<span data-name="${x.id}"><b lang="ja">${plain(x.jp)}</b>${x.name}</span>`).join('')}</div>
-      <p class="scene-title" aria-live="polite"></p></div>
+      <div class="scene-names" aria-hidden="true">${s.shelves.map((x) => `<span data-name="${x.id}"><b lang="ja">${x.title}</b>${x.name}</span>`).join('')}</div>
+      <div class="scene-title"></div></div>
       <section class="good-panel" aria-label="Word" tabindex="-1" inert></section></div>
     <div id="scene-more"></div>`;
 }
@@ -58,21 +60,24 @@ function scenePage(s: Scene): string {
 interface Open {
   scene: Scene;
   shelf: Shelf | undefined;
-  /** The product's word, and its position on the shelf. */
+  /** The word in the panel: a product's, or the shelf's own. */
   word: Word | undefined;
+  /** The product's position on the shelf; -1 for the shelf's own word. */
   index: number;
 }
+
+const NAME = 'name';
 
 function opened(): Open | null {
   const [page, id = '', shelfId, n] = route();
   const scene = SCENE_BY_ID.get(id);
   if (page !== 'scenes' || !scene?.shelves.length) return null;
   const shelf = scene.shelves.find((s) => s.id === shelfId);
-  const index = Number(n) - 1;
-  return { scene, shelf, word: WORD_BY_ID.get(shelf?.words[index] ?? ''), index };
+  const index = n === NAME ? -1 : Number(n) - 1;
+  return { scene, shelf, word: WORD_BY_ID.get((n === NAME ? shelf?.title : shelf?.words[index]) ?? ''), index };
 }
 
-const pathTo = (o: Open, shelf = '', n = 0) => ['scenes', o.scene.id, ...(shelf ? [shelf] : []), ...(n ? [n] : [])].join('/');
+const pathTo = (o: Open, shelf = '', n: number | typeof NAME = 0) => ['scenes', o.scene.id, ...(shelf ? [shelf] : []), ...(n ? [n] : [])].join('/');
 
 // --- Going up a level ---
 
@@ -108,11 +113,12 @@ export const leaveScenes = () => void (trail = []);
 
 // --- Drawing what's open ---
 
-let lastWord: Word | undefined;
+/** What the panel showed last, as an address. */
+let lastCard = '';
 
 /** Call after a Scenes page is drawn. */
 export function startScene() {
-  lastWord = undefined;
+  lastCard = '';
   track();
   show(false);
 }
@@ -131,7 +137,7 @@ function show(animate: boolean) {
   const o = opened();
   const stage = document.querySelector<HTMLElement>('#scene');
   if (!o || !stage) return;
-  const { shelf, word } = o;
+  const { shelf, word, index } = o;
 
   stage.classList.toggle('is-zoomed', !!shelf);
   stage.classList.toggle('has-names', showNames && !shelf);
@@ -142,20 +148,21 @@ function show(animate: boolean) {
     g.toggleAttribute('inert', !!shelf && !on);
     g.querySelectorAll<SVGGElement>('.good').forEach((x) => {
       setButton(x, on);
-      x.classList.toggle('is-on', on && x.dataset.good === word?.id);
+      x.classList.toggle('is-on', on && index >= 0 && x.dataset.good === word?.id);
     });
   });
   stage.querySelector('.scene-title')!.innerHTML = shelf
-    ? `<b class="jp" lang="ja">${ruby(shelf.jp, state.furigana)}</b>${plain(shelf.jp) === shelf.name ? '' : `<span>${shelf.name}</span>`}`
+    ? `<button data-a="sceneName" aria-expanded="${!!word && index < 0}"><b class="jp" lang="ja">${ruby(titleOf(shelf).jp, state.furigana)}</b><span>${shelf.name}</span>${icon('more')}</button>`
     : '<span>Tap a shelf to look closer</span>';
   document.querySelector('#scene-more')!.innerHTML = shelf ? shelfActions(shelf) : overview(o);
 
   showPanel(o);
   place(o, animate);
-  if (word && word !== lastWord && state.autoplay && canSpeak) {
+  const card = word ? route().join('/') : '';
+  if (word && card !== lastCard && state.autoplay && canSpeak) {
     void sayAll([{ text: spokenToken(word.jp), el: document.querySelector('.good-panel .speak') }], { auto: true });
   }
-  lastWord = word;
+  lastCard = card;
 }
 
 function setButton(g: SVGGElement, on: boolean) {
@@ -176,12 +183,12 @@ function place(o: Open, animate: boolean) {
   const { view, shelves, goods } = ART[o.scene.id]!();
   const { clientWidth: W, clientHeight: H } = stage;
   /** Screen pixels per drawing unit for a box to fit the view. */
-  const fit = ([, , w, h]: Box, margin = MARGIN) => Math.min(W / (w * margin), H / (h * margin));
+  const fit = ([, , w, h]: Box, margin = MARGIN, [roomW, roomH] = [W, H]) => Math.min(roomW / (w * margin), roomH / (h * margin));
 
   const base = fit(view, 1);
   const shelfBox = o.shelf && shelves.get(o.shelf.id)!.box;
-  const target = (o.word && goods.get(o.word.id)) ?? shelfBox ?? view;
-  const scale = shelfBox ? fit(shelfBox) : base;
+  const naming = o.word && o.index < 0;
+  const target = (o.word && !naming && goods.get(o.word.id)) || shelfBox || view;
   let width = W;
   let height = H;
   if (o.word) {
@@ -191,6 +198,9 @@ function place(o: Open, animate: boolean) {
       height = Math.min(Math.max(window.innerHeight - panel.offsetHeight - top, 60), H);
     } else width = panel.offsetLeft;
   }
+  stage.querySelector<HTMLElement>('.scene-title')!.style.left = `${width / 2}px`;
+  // The shelf's own word shows the whole shelf in the space that's left.
+  const scale = shelfBox ? fit(shelfBox, MARGIN, naming ? [width, height] : [W, H]) : base;
   const x = width / 2 - (target[0] + target[2] / 2 - view[0]) * scale;
   const y = height / 2 - (target[1] + target[3] / 2 - view[1]) * scale;
   svg.setAttribute('viewBox', view.join(' '));
@@ -211,7 +221,7 @@ const overview = ({ scene }: Open) =>
   <section class="shelves"><h2>Sections</h2>${scene.shelves
     .map((s) => {
       const words = wordsOf([s]);
-      return `<button class="opt" data-a="scene" data-v="${s.id}"><b lang="ja">${plain(s.jp)}</b><span>${s.name} · ${learnedIn(words)} / ${words.length}</span></button>`;
+      return `<button class="opt" data-a="scene" data-v="${s.id}"><b lang="ja">${s.title}</b><span>${s.name} · ${learnedIn(words)} / ${words.length}</span></button>`;
     })
     .join('')}</section>`;
 
@@ -221,7 +231,7 @@ function shelfActions(s: Shelf): string {
   const words = wordsOf([s]);
   const fresh = newOn(s).length;
   const learned = learnedIn(words);
-  return `<p class="muted">Tap a glowing item to learn its word. ${learned} / ${words.length} learned.</p>
+  return `<p class="muted">Tap a glowing item or the name. ${learned} / ${words.length} learned.</p>
     ${fresh ? `<button class="btn gold wide" data-a="shelfLearn">Learn ${plural(fresh, 'new word')} ${icon('next')}</button>` : ''}
     ${learned ? `<button class="btn wide" data-a="shelfPractice">Practice learned words</button>` : ''}`;
 }
@@ -235,16 +245,16 @@ function showPanel({ shelf, word: w, index }: Open) {
   panel.inert = !w;
   panel.classList.toggle('is-open', !!w);
   if (!w) {
-    // Back to the product, for whoever is using a keyboard.
-    if (wasOpen && lastWord) document.querySelector<SVGGElement>(`[data-good="${lastWord.id}"]`)?.focus({ preventScroll: true });
+    // Back to what was tapped, for whoever is using a keyboard.
+    if (wasOpen) document.querySelector<HTMLElement | SVGElement>(lastCard.endsWith(NAME) ? '.scene-title button' : `[data-v="${lastCard.split('/').slice(2).join('/')}"]`)?.focus({ preventScroll: true });
     return;
   }
   const n = shelf!.words.length;
   const turn = (by: number, name: string, ic: string) =>
     `<button class="icon-btn" data-a="sceneStep" data-v="${by}" data-step="${by}" aria-label="${name}">${icon(ic)}</button>`;
-  panel.innerHTML = `<div class="split"><span class="row">${turn(-1, 'Previous item', 'back')}<b class="count">${index + 1} / ${n}</b>${turn(1, 'Next item', 'next')}</span>
+  panel.innerHTML = `<div class="split">${index < 0 ? '<span class="chip">Section name</span>' : `<span class="row">${turn(-1, 'Previous item', 'back')}<b class="count">${index + 1} / ${n}</b>${turn(1, 'Next item', 'next')}</span>`}
       <span class="row">${saveButton(w)}<button class="icon-btn" data-a="sceneUp" aria-label="Close">${icon('close')}</button></span></div>
-    <div class="good-main">${goodPicture(w.id)}<div><h2 lang="ja">${plain(w.jp)}</h2>${hasKanji(w.id) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>${speakButton(spokenToken(w.jp))}</div>
+    <div class="good-main">${index < 0 ? `<div class="picture several">${shelf!.words.slice(0, 4).map(goodPicture).join('')}</div>` : goodPicture(w.id)}<div><h2 lang="ja">${plain(w.jp)}</h2>${hasReading(w) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>${speakButton(spokenToken(w.jp))}</div>
     ${example(w)}
     <div class="split"><span class="muted">${isLearned(state, w) ? dueText(w) : 'Not learned yet'}</span>${isLearned(state, w) ? '' : `<button class="btn" data-a="known" data-v="${w.id}">I know this</button>`}</div>`;
   const again = step && panel.querySelector<HTMLElement>(`[data-step="${step}"]`);
@@ -265,6 +275,14 @@ Object.assign(actions, {
     } else if (o.word) up();
   },
   sceneUp: up,
+  sceneName: () => {
+    const o = opened();
+    if (!o?.shelf) return;
+    const path = pathTo(o, o.shelf.id, NAME);
+    if (!o.word) go(path);
+    else if (o.index < 0) up();
+    else swap(path);
+  },
   sceneStep: (by: string) => {
     const o = opened()!;
     const n = o.shelf!.words.length;

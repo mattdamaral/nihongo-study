@@ -1,7 +1,7 @@
 // Every screen except the lesson/practice session.
 import { DECKS, WORD_BY_ID, WORDS, wordsIn, type Deck, type DeckId, type Word } from '../data/words';
 import { IS_DEV, OTHER_VERSION_URL } from '../core/build';
-import { define, hasKanji, plain, ruby, sentenceRomaji, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
+import { define, hasReading, plain, ruby, sentenceRomaji, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
 import { canAsk, drawWords, questionCount, shuffle, type Mode } from '../core/quiz';
 import { exportCode, importCode, SaveCodeError } from '../core/savecode';
 import {
@@ -202,7 +202,7 @@ export function dueText(w: Word): string {
 function wordSheet(w: Word): string {
   const s = state.words[w.id];
   return `<div class="split"><span class="chip">${w.pos}</span><span class="row">${saveButton(w)}<button class="icon-btn" data-a="closeSheet" aria-label="Close">${icon('close')}</button></span></div>
-    <div class="hero"><h2 lang="ja">${plain(w.jp)}</h2>${hasKanji(w.id) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>
+    <div class="hero"><h2 lang="ja">${plain(w.jp)}</h2>${hasReading(w) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>
     ${speakButton(spokenToken(w.jp), 'center')}
     ${example(w)}
     <p class="muted">${dueText(w)}</p>

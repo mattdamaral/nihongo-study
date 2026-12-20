@@ -1,6 +1,6 @@
 // A study session: word cards first (lessons only), then questions, then a summary.
 import type { Word } from '../data/words';
-import { hasKanji, plain, ruby, sameSentence, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
+import { hasReading, plain, ruby, sameSentence, spokenSentence, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
 import { assignModes, canAsk, checkTyped, makeQuestion, pickMode, readingLabel, shuffle, SKILL_OF, type Mode, type ModeChoice, type Question } from '../core/quiz';
 import { answer, introduce, markKnown } from '../core/state';
 import { actions, bar, go, icon, percent, plural, save, state, waves } from './app';
@@ -244,7 +244,7 @@ function cardView(): string {
   const w = s!.cards[s!.card]!;
   return `${top('New vocabulary', s!.card, s!.cards.length)}
     <main class="stage"><span class="chip">${w.pos}</span>
-      <div class="hero big"><h1 lang="ja">${plain(w.jp)}</h1>${hasKanji(w.id) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>
+      <div class="hero big"><h1 lang="ja">${plain(w.jp)}</h1>${hasReading(w) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>
       ${speakButton(spokenToken(w.jp), 'center')}
       ${example(w)}
       <div class="row card-nav"><button class="btn" data-a="prevCard" ${s!.card ? '' : 'disabled'}>${icon('back')} Previous</button><button class="btn gold" data-a="gotIt" data-focus>Got it ${icon('next')}</button></div>

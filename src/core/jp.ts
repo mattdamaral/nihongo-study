@@ -4,13 +4,13 @@ import { GLOSS, WORD_BY_ID, type Word } from '../data/words';
 /** 食[た]べる → 食べる */
 export const plain = (markup: string) => markup.replace(/\[[^\]]*\]/g, '');
 /** 食[た]べる → たべる */
-export const kana = (markup: string) => markup.replace(/[一-龯々]+\[([^\]]*)\]/g, '$1');
+export const kana = (markup: string) => markup.replace(/[一-龯々A-Z]+\[([^\]]*)\]/g, '$1');
 export const hasKanji = (text: string) => /[一-龯々]/.test(text);
 export const tokens = (sentence: string) => sentence.split(' ');
 
 /** Markup → HTML, with the reading above each kanji when `furigana` is on. */
 export const ruby = (markup: string, furigana = true) =>
-  furigana ? markup.replace(/([一-龯々]+)\[([^\]]*)\]/g, '<ruby>$1<rt>$2</rt></ruby>') : plain(markup);
+  furigana ? markup.replace(/([一-龯々A-Z]+)\[([^\]]*)\]/g, '<ruby>$1<rt>$2</rt></ruby>') : plain(markup);
 
 const ROWS: Record<string, string> = {
   あいうえお: 'a i u e o',
@@ -63,6 +63,8 @@ export function toRomaji(text: string): string {
 }
 
 export const wordKana = (w: Word) => kana(w.jp);
+/** Whether the kana says more than the word as written (kanji, or letters like ATM). */
+export const hasReading = (w: Word) => wordKana(w) !== w.id;
 export const wordRomaji = (w: Word) => w.romaji ?? toRomaji(kana(w.jp));
 
 /** は and を are said "wa" and "o" when they're particles. */

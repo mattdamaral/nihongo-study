@@ -76,7 +76,8 @@ function unit(s: Spot, [w, d, h]: Point, boards: number[], fill: (board: number)
   const near = s.face === 'y' ? w - 0.06 : 0;
   return (
     shadow(s, [w, d, h]) +
-    poly([p(0, d, 0), p(w, d, 0), p(w, d, h), p(0, d, h)], inside) +
+    // Stops short of the near end, so it can't show past it.
+    poly([p(s.face === 'x' ? 0.03 : 0, d, 0), p(s.face === 'y' ? w - 0.03 : w, d, 0), p(s.face === 'y' ? w - 0.03 : w, d, h), p(s.face === 'x' ? 0.03 : 0, d, h)], inside) +
     poly([p(far, 0, 0), p(far, d, 0), p(far, d, h), p(far, 0, h)], '#0f3346') +
     boards.map((z, i) => block(s, [0, 0, z - 0.09], [w, d, 0.09], { ...IVORY, z: '#2c6474' }) + fill(i)).join('') +
     block(s, [0, 0, 0], [w, 0.05, Math.max(boards[0]! - 0.09, 0.02)], m) +

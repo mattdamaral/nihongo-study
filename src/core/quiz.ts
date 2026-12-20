@@ -1,7 +1,7 @@
 // Turns words and grammar lessons into questions.
 import { TOPICS } from '../data/grammar';
 import { WORDS, type Word } from '../data/words';
-import { hasKanji, plain, sameSentence, toRomaji, tokens, wordKana, wordRomaji } from './jp';
+import { hasReading, plain, sameSentence, toRomaji, tokens, wordKana, wordRomaji } from './jp';
 import { accuracy, isLearned, isWeak, SKILLS, type Skill, type State, type WordStat } from './state';
 
 export type Mode = 'meaning' | 'recall' | 'reading' | 'type' | 'sentence' | 'listen' | 'dictation';
@@ -122,8 +122,8 @@ export function makeQuestion(word: Word, wanted: Mode, s: State, rng = Math.rand
   return q;
 }
 
-/** What a reading option says. Words without kanji ask for romaji as their reading. */
-export const readingLabel = (q: Question, choice: Word) => (hasKanji(q.word.id) ? wordKana(choice) : wordRomaji(choice));
+/** What a reading option says. Words written in kana ask for romaji as their reading. */
+export const readingLabel = (q: Question, choice: Word) => (hasReading(q.word) ? wordKana(choice) : wordRomaji(choice));
 
 const strict = (text: string) =>
   toRomaji(
@@ -144,7 +144,7 @@ const loose = (text: string) => strict(text).replace(/ou/g, 'o').replace(/([aiue
 export function checkTyped(word: Word, input: string): boolean {
   const text = input.trim();
   if (!text) return false;
-  const matches = (w: Word) => text === w.id || strict(text) === strict(wordRomaji(w)) || strict(text) === strict(wordKana(w));
+  const matches = (w: Word) => text.toUpperCase() === w.id.toUpperCase() || strict(text) === strict(wordRomaji(w)) || strict(text) === strict(wordKana(w));
   if (matches(word)) return true;
   // A loose match must not be a different word: "ie" is 家, not いいえ.
   return loose(text) === loose(wordRomaji(word)) && !WORDS.some(matches);
