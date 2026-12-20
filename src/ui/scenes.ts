@@ -1,8 +1,9 @@
-// The Scenes tab: a list of places, and a drawing of each one to explore.
-// The address says what's open: scenes/<place>/<shelf>/<product number>, or /name for the shelf's own word.
-import { goodPicture, konbini, type Art } from '../art/konbini';
+// The Scenes tab: a list of places, and drawings of each one to explore. A place can have several scenes.
+// The address says what's open: scenes/<scene>/<shelf>/<product number>, or /name for the shelf's own word.
 import type { Box } from '../art/iso';
-import { SCENE_BY_ID, SCENES, type Scene, type Shelf } from '../data/scenes';
+import { goodPicture } from '../art/kit';
+import { ART } from '../art/scenes';
+import { placeOf, PLACES, SCENE_BY_ID, type Scene, type Shelf } from '../data/scenes';
 import { WORD_BY_ID, type Word } from '../data/words';
 import { hasReading, plain, ruby, spokenToken, wordKana, wordRomaji } from '../core/jp';
 import { drawWords } from '../core/quiz';
@@ -13,7 +14,6 @@ import { sayAll, speakButton } from './speaker';
 import { canSpeak } from './speech';
 import { dueText, example, saveButton, title } from './views';
 
-const ART: Record<string, () => Art> = { konbini };
 const LESSON_SIZE = 5;
 /** Space left around a shelf when zoomed in. */
 const MARGIN = 1.12;
@@ -30,27 +30,36 @@ let showNames = false;
 
 export function scenes(id = ''): string {
   const scene = SCENE_BY_ID.get(id);
-  return scene?.shelves.length ? scenePage(scene) : placeList();
+  return scene ? scenePage(scene) : placeList();
 }
 
 const placeList = () =>
   `${title('Scenes', 'Explore a place and tap what you see to learn its word.')}
-  <div class="decks">${SCENES.map((s) => {
-    const words = wordsOf(s.shelves);
-    const top = `${icon(PLACE_ICON[s.id] ?? s.id, 'big')}<span class="deck-jp jp" lang="ja">${ruby(s.jp, state.furigana)}</span><h2>${s.name}</h2><p>${s.about}</p>`;
+  <div class="decks">${PLACES.map((p) => {
+    const words = wordsOf(p.scenes.flatMap((s) => s.shelves));
+    const top = `${icon(PLACE_ICON[p.id] ?? p.id, 'big')}<span class="deck-jp jp" lang="ja">${ruby(p.jp, state.furigana)}</span><h2>${p.name}</h2><p>${p.about}</p>`;
     return words.length
-      ? `<button class="card deck" data-a="go" data-v="scenes/${s.id}">${top}${bar(percent(learnedIn(words), words.length), `${s.name} progress`)}<small>${learnedIn(words)} / ${plural(words.length, 'word')}</small></button>`
+      ? `<button class="card deck" data-a="go" data-v="scenes/${p.scenes[0]!.id}">${top}${bar(percent(learnedIn(words), words.length), `${p.name} progress`)}<small>${p.scenes.length > 1 ? `${p.scenes.length} rooms · ` : ''}${learnedIn(words)} / ${plural(words.length, 'word')}</small></button>`
       : `<div class="card deck soon">${top}<span class="chip">Soon</span></div>`;
   }).join('')}</div>`;
 
-const PLACE_ICON: Record<string, string> = { konbini: 'scenes', restaurant: 'food', station: 'travel' };
+const PLACE_ICON: Record<string, string> = { konbini: 'scenes', sushi: 'food', station: 'travel' };
+
+/** The scene `by` steps along in the same place. After the last one comes the first. */
+function beside(s: Scene, by: number): Scene {
+  const { scenes } = placeOf(s);
+  return scenes[(scenes.indexOf(s) + by + scenes.length) % scenes.length]!;
+}
 
 function scenePage(s: Scene): string {
   const { svg } = ART[s.id]!();
-  return `${title(s.name, `<span lang="ja">${plain(s.jp)}</span>`, `<button class="icon-btn" data-a="sceneUp" aria-label="Back">${icon('back')}</button>`)}
+  const place = placeOf(s);
+  const turn = (by: number, name: string, ic: string) =>
+    `<button class="icon-btn scene-turn" data-a="sceneTurn" data-v="${by}" aria-label="${name} room: ${beside(s, by).name}">${icon(ic)}</button>`;
+  return `${title(place.name, `<span lang="ja">${plain(place.jp)}</span>`, `<button class="icon-btn" data-a="sceneUp" aria-label="Back">${icon('back')}</button>`)}
     <div class="scene-wrap"><div class="scene" id="scene" data-scene="${s.id}" data-a="scene" data-v=""><svg class="scene-art" aria-label="${s.name}">${svg}</svg>
       <div class="scene-names" aria-hidden="true">${s.shelves.map((x) => `<span data-name="${x.id}"><b lang="ja">${x.title}</b>${x.name}</span>`).join('')}</div>
-      <div class="scene-title"></div></div>
+      <div class="scene-title"></div>${place.scenes.length > 1 ? turn(-1, 'Previous', 'back') + turn(1, 'Next', 'next') : ''}</div>
       <section class="good-panel" aria-label="Word" tabindex="-1" inert></section></div>
     <div id="scene-more"></div>`;
 }
@@ -71,7 +80,7 @@ const NAME = 'name';
 function opened(): Open | null {
   const [page, id = '', shelfId, n] = route();
   const scene = SCENE_BY_ID.get(id);
-  if (page !== 'scenes' || !scene?.shelves.length) return null;
+  if (page !== 'scenes' || !scene) return null;
   const shelf = scene.shelves.find((s) => s.id === shelfId);
   const index = n === NAME ? -1 : Number(n) - 1;
   return { scene, shelf, word: WORD_BY_ID.get((n === NAME ? shelf?.title : shelf?.words[index]) ?? ''), index };
@@ -99,7 +108,7 @@ function swap(path: string) {
   go(path, true);
 }
 
-/** Product → shelf → store → list. Uses the history when it can, so the phone's back button stays in step. */
+/** Product → shelf → scene → list. Uses the history when it can, so the phone's back button stays in step. */
 function up() {
   const o = opened();
   if (!o) return;
@@ -115,12 +124,16 @@ export const leaveScenes = () => void (trail = []);
 
 /** What the panel showed last, as an address. */
 let lastCard = '';
+/** The arrow that was just used to change rooms: it keeps the focus. */
+let turned = '';
 
 /** Call after a Scenes page is drawn. */
 export function startScene() {
   lastCard = '';
   track();
   show(false);
+  if (turned) document.querySelector<HTMLElement>(`.scene-turn[data-v="${turned}"]`)?.focus({ preventScroll: true });
+  turned = '';
 }
 
 /** Moves the open scene to the current address. False if it isn't on screen yet. */
@@ -153,7 +166,7 @@ function show(animate: boolean) {
   });
   stage.querySelector('.scene-title')!.innerHTML = shelf
     ? `<button data-a="sceneName" aria-expanded="${!!word && index < 0}"><b class="jp" lang="ja">${ruby(titleOf(shelf).jp, state.furigana)}</b><span>${shelf.name}</span>${icon('more')}</button>`
-    : '<span>Tap a shelf to look closer</span>';
+    : roomName(o.scene);
   document.querySelector('#scene-more')!.innerHTML = shelf ? shelfActions(shelf) : overview(o);
 
   showPanel(o);
@@ -163,6 +176,14 @@ function show(animate: boolean) {
     void sayAll([{ text: spokenToken(word.jp), el: document.querySelector('.good-panel .speak') }], { auto: true });
   }
   lastCard = card;
+}
+
+/** Over the whole scene: which room this is, or what to do when there's only one. */
+function roomName(s: Scene): string {
+  const { scenes } = placeOf(s);
+  return scenes.length > 1
+    ? `<span><b class="jp" lang="ja">${ruby(s.jp, state.furigana)}</b><span>${s.name}</span><small>${scenes.indexOf(s) + 1} / ${scenes.length}</small></span>`
+    : '<span>Tap a section to look closer</span>';
 }
 
 function setButton(g: SVGGElement, on: boolean) {
@@ -275,6 +296,10 @@ Object.assign(actions, {
     } else if (o.word) up();
   },
   sceneUp: up,
+  sceneTurn: (by: string) => {
+    turned = by;
+    swap(`scenes/${beside(opened()!.scene, Number(by)).id}`);
+  },
   sceneName: () => {
     const o = opened();
     if (!o?.shelf) return;

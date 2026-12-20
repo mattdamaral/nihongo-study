@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { GOODS } from '../src/art/goods';
-import { konbini } from '../src/art/konbini';
+import { ART } from '../src/art/scenes';
 import { hasKanji, kana } from '../src/core/jp';
-import { SCENES } from '../src/data/scenes';
+import { PLACES, SCENES } from '../src/data/scenes';
 import { WORD_BY_ID } from '../src/data/words';
-
-const ART = { konbini: konbini() };
 
 describe('scenes', () => {
   it('lists places with unique ids and readings, and opens only the drawn ones', () => {
-    expect(new Set(SCENES.map((s) => s.id)).size).toBe(SCENES.length);
-    for (const s of SCENES) expect(hasKanji(kana(s.jp)), s.jp).toBe(false);
-    expect(SCENES.filter((s) => s.shelves.length).map((s) => s.id)).toEqual(Object.keys(ART));
+    for (const list of [PLACES, SCENES]) expect(new Set(list.map((s) => s.id)).size).toBe(list.length);
+    for (const s of [...PLACES, ...SCENES]) expect(hasKanji(kana(s.jp)), s.jp).toBe(false);
+    expect(SCENES.map((s) => s.id)).toEqual(Object.keys(ART));
+  });
+  it('uses every drawing somewhere', () => {
+    expect(Object.keys(GOODS).sort()).toEqual([...new Set(SCENES.flatMap((s) => s.shelves.flatMap((x) => x.words)))].sort());
   });
 
-  for (const scene of SCENES.filter((s) => s.shelves.length)) {
-    const { svg, view, shelves, goods } = ART[scene.id as keyof typeof ART];
+  for (const scene of SCENES) {
+    const { svg, view, shelves, goods } = ART[scene.id]!();
     const words = scene.shelves.flatMap((s) => s.words);
     const times = (text: string) => svg.split(text).length - 1;
 
@@ -27,7 +28,7 @@ describe('scenes', () => {
         expect(times(`data-good="${id}"`), id).toBe(1);
       }
       expect([...goods.keys()].sort()).toEqual([...words].sort());
-      expect(Object.keys(GOODS).sort()).toEqual([...words].sort());
+      expect(new Set(scene.shelves.map((s) => s.id)).size).toBe(scene.shelves.length);
     });
     it(`${scene.id}: opens the right word for each drawing`, () => {
       for (const s of scene.shelves) s.words.forEach((id, i) => expect(svg).toContain(`data-v="${s.id}/${i + 1}" data-good="${id}"`));

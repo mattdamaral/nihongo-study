@@ -74,7 +74,7 @@ export const sentenceRomaji = (s: string) =>
     .join(' ');
 
 // Written forms a voice could read another way (辛い: karai or tsurai), so it gets the kana instead.
-const AMBIGUOUS = new Set('家 私 何 何人 日本 今日 明日 昨日 辛い 開ける 開けます 降ります 入る 入ります'.split(' '));
+const AMBIGUOUS = new Set('家 私 上 下 何 何人 日本 今日 明日 昨日 辛い 開ける 開けます 降ります 入る 入ります'.split(' '));
 
 /** What to give the voice for one word or sentence token said on its own. */
 export function spokenToken(markup: string): string {

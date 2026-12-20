@@ -1,52 +1,13 @@
-// Flat art for things you can tap, drawn front-on: 100 to the unit, bottom middle at 0,0, up is negative.
-// The scene skews it onto shelves, and the word panel shows it as it is.
-
-export interface Good {
-  w: number;
-  h: number;
-  /** The outline, for the glow, the hit area and the thickness. */
-  o: string;
-  body: string;
-  /** Color of the sides. */
-  side: string;
-}
-
-const IVORY = '#f6ecd8';
-const GOLD = '#e9cf9f';
-const AMBER = '#e2a24c';
-const ORANGE = '#d97f3c';
-const BROWN = '#8a4f2a';
-const DARK = '#0b2233';
-const TEAL = '#5fb3b3';
-const DEEP = '#1c5a6d';
-const RED = '#c9574a';
-const GREEN = '#7fa86a';
-const LEAF = '#47774f';
-const WHITE = '#fdf8ec';
-
-const P = (d: string, fill: string, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
-const L = (d: string, stroke: string, width: number) =>
-  `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const R = (x: number, y: number, w: number, h: number, fill: string, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-const E = (x: number, y: number, rx: number, ry: number, fill: string, extra = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`;
-const T = (x: number, y: number, size: number, fill: string, text: string) =>
-  `<text x="${x}" y="${y}" font-size="${size}" font-weight="900" fill="${fill}" text-anchor="middle">${text}</text>`;
-
-/** Rounded rectangle standing on the base line. */
-const rect = (w: number, h: number, r = 3) =>
-  `M${-w / 2 + r} 0H${w / 2 - r}Q${w / 2} 0 ${w / 2} ${-r}V${-h + r}Q${w / 2} ${-h} ${w / 2 - r} ${-h}H${-w / 2 + r}Q${-w / 2} ${-h} ${-w / 2} ${-h + r}V${-r}Q${-w / 2} 0 ${-w / 2 + r} 0Z`;
-/** A pillow bag with crimped ends. */
-const bag = (w: number, h: number) => `M${-w / 2 + 2} 0H${w / 2 - 2}L${w / 2} -4Q${w / 2 - 4} ${-h / 2} ${w / 2} ${-h + 4}L${w / 2 - 2} ${-h}H${-w / 2 + 2}L${-w / 2} ${-h + 4}Q${-w / 2 + 4} ${-h / 2} ${-w / 2} -4Z`;
-const bun = (w: number, h: number) => `M${-w / 2} -5Q${-w / 2} ${-h} 0 ${-h}Q${w / 2} ${-h} ${w / 2} -5Q${w / 2} 0 ${w / 2 - 6} 0H${-w / 2 + 6}Q${-w / 2} 0 ${-w / 2} -5Z`;
-const crimp = (w: number, h: number, color: string) => L(`M${-w / 2 + 2} -4H${w / 2 - 2}M${-w / 2 + 2} ${-h + 4}H${w / 2 - 2}`, color, 1.5);
-
-const good = (w: number, h: number, side: string, o: string, fill: string, details: string): Good => ({ w, h, o, side, body: P(o, fill) + details });
+// Flat art for everything you can tap. The scenes skew it onto furniture, and the word panel shows it as it is.
+import { HOTEL } from './goods-hotel';
+import { SUSHI } from './goods-sushi';
+import { IVORY, GOLD, AMBER, ORANGE, BROWN, DARK, TEAL, DEEP, RED, GREEN, LEAF, WHITE, P, L, R, E, T, rect, bag, bun, crimp, good, type Good } from './shapes';
 
 const BOTTLE = 'M-5 -58H5V-50Q5 -46 9 -42Q12 -39 12 -34V-4Q12 0 8 0H-8Q-12 0 -12 -4V-34Q-12 -39 -9 -42Q-5 -46 -5 -50Z';
 const bottle = (liquid: string, side: string, label: string, cap: string, mark: string) =>
   good(24, 58, side, BOTTLE, liquid, R(-5.5, -59, 11, 8, cap, 1.5) + R(-12, -31, 24, 17, label) + mark + L('M-8 -37V-34M-8 -10V-5', '#ffffff99', 2.2));
 
-export const GOODS: Record<string, Good> = {
+const STORE: Record<string, Good> = {
   // Drinks
   水: bottle('#b9e0e8', '#6fa5b3', '#2f7f9b', WHITE, P('M0 -29Q6 -21 0 -17Q-6 -21 0 -29Z', WHITE)),
   お茶: bottle('#a9bf63', '#6f8742', LEAF, WHITE, T(0, -17.5, 14, IVORY, '茶')),
@@ -108,3 +69,6 @@ export const GOODS: Record<string, Good> = {
   氷: good(50, 58, '#5f98a8', 'M-21 0H21Q27 -20 22 -42L8 -46L13 -58H-13L-8 -46L-22 -42Q-27 -20 -21 0Z', '#bfe3ea', [[-16, -20, 14], [2, -16, 15], [-7, -37, 15], [-19, -6, 5], [10, -34, 10]].map(([x, y, s]) => R(x!, y!, s!, s!, '#eefafa', 3)).join('') + L('M-8 -46H8', '#3d86a8', 4) + R(-13, -12, 26, 9, '#3d86a8', 2) + T(0, -4.6, 8, WHITE, '氷')),
   冷凍食品: good(54, 44, '#174a63', bag(54, 44), '#2f7fa3', crimp(54, 44, WHITE) + L('M-18 -38V-28M-22.5 -35.5L-13.5 -30.5M-13.5 -35.5L-22.5 -30.5', WHITE, 1.8) + E(2, -13, 21, 7.5, IVORY) + [-12, 0, 12].map((x) => P(`M${x - 6} -12Q${x - 5} -22 ${x + 3} -22Q${x + 10} -21 ${x + 9} -12Z`, '#f0c27c') + L(`M${x - 3} -19L${x - 1} -16M${x + 2} -21L${x + 3} -17`, '#c4822f', 1.5)).join('')),
 };
+
+/** By word id. */
+export const GOODS: Record<string, Good> = { ...STORE, ...SUSHI, ...HOTEL };

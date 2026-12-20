@@ -50,6 +50,9 @@ export const TEAL: Material = { z: '#4b969b', y: '#23616e', x: '#184a5b' };
 export const NAVY: Material = { z: '#215069', y: '#143c55', x: '#0e2d42' };
 export const IVORY: Material = { z: '#f6e6c6', y: '#dcc193', x: '#c3a473' };
 export const STEEL: Material = { z: '#a9c3c9', y: '#6f939e', x: '#527886' };
+export const WOOD: Material = { z: '#dcaa68', y: '#ad7843', x: '#8f5e35' };
+export const DARKWOOD: Material = { z: '#8d6240', y: '#63422a', x: '#4e3220' };
+export const WHITE: Material = { z: '#fdf8ec', y: '#e3e6e0', x: '#bccacb' };
 export const EDGE = '#e9cf9f';
 
 /**

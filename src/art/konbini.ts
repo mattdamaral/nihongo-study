@@ -1,98 +1,13 @@
 // The convenience store: one drawing, with the shelves and products tappable right where they're drawn.
-import { SCENE_BY_ID } from '../data/scenes';
-import { WORD_BY_ID } from '../data/words';
-import { GOODS } from './goods';
-import { block, bounds, corners, EDGE, inSpot, IVORY, line, NAVY, onFace, poly, project, silhouette, STEEL, TEAL, thickness, type Box, type Material, type Point, type Screen, type Spot } from './iso';
-
-export interface Art {
-  /** Everything inside the <svg>, in the same units as `view`. */
-  svg: string;
-  view: Box;
-  /** Where each shelf is: what to zoom to and where its label goes. */
-  shelves: Map<string, { box: Box; label: Screen }>;
-  /** Where each product is, by word id. */
-  goods: Map<string, Box>;
-}
+import { draw, even, glass, once, plant, shadow, unit, type Art } from './kit';
+import { block, EDGE, inSpot, IVORY, line, NAVY, onFace, poly, STEEL, TEAL, type Point, type Spot } from './iso';
 
 const SIZE = 10;
 const WALL = 3;
 
-const scene = SCENE_BY_ID.get('konbini')!;
-const shelves: Art['shelves'] = new Map();
-const goods: Art['goods'] = new Map();
-const GOODS_IDS = Object.keys(GOODS);
-const artId = (word: string) => `good-${GOODS_IDS.indexOf(word)}`;
-
-// --- Products ---
-
-interface Put {
-  /** Middle of its place along the furniture, distance from the front, height. */
-  at: Point;
-  /** The room it gets: what can be tapped. */
-  room: readonly [w: number, h: number];
-  count?: number;
-  /** Distance between copies. */
-  gap?: number;
-  scale?: number;
-  /** Lies flat and is seen from above; `room` then goes back instead of up. */
-  flat?: boolean;
-  thick?: number;
-}
-
-/** One tappable product: `count` copies side by side with a glow behind them. */
-function put(s: Spot, word: string, { at: [u, b, z], room: [w, h], count = 1, gap = 0, scale = 1, flat = false, thick = 0.16 }: Put): string {
-  const shelf = scene.shelves.find((x) => x.words.includes(word))!;
-  const { o, side } = GOODS[word]!;
-  const face = flat ? 'z' : s.face;
-  const spots = Array.from({ length: count }, (_, i) => inSpot(s, u + (i - (count - 1) / 2) * gap, b, z + (flat ? thick : 0)));
-  const things = spots.map((p) => ({ m: onFace(face, p, scale), sides: thickness(o, face, p, scale, thick) }));
-  const solid = things.map(({ m, sides }) => `<path d="${sides}" fill="${side}"/><use href="#${artId(word)}" transform="${m}"/>`);
-  const area: Point[] = flat
-    ? [inSpot(s, u - w / 2, b, z), inSpot(s, u + w / 2, b, z), inSpot(s, u + w / 2, b + h, z), inSpot(s, u - w / 2, b + h, z)]
-    : [inSpot(s, u - w / 2, b, z), inSpot(s, u + w / 2, b, z), inSpot(s, u + w / 2, b, z + h), inSpot(s, u - w / 2, b, z + h)];
-  goods.set(word, bounds(area));
-  const value = `${shelf.id}/${shelf.words.indexOf(word) + 1}`;
-  return `<g class="good" data-a="scene" data-v="${value}" data-good="${word}" aria-label="${WORD_BY_ID.get(word)!.en}">
-    <g class="halo">${things.map(({ m, sides }) => `<path d="${sides}"/><path d="${o}" transform="${m}"/>`).join('')}</g>${solid.join('')}${poly(area, 'transparent')}</g>`;
-}
+const { put, shelf, finish } = draw('konbini');
 
 // --- Furniture ---
-
-/** A tappable shelf. `size` is the room it takes, which sets the zoom; `lift` moves the label up. */
-function shelf(id: string, s: Spot, size: Point, art: string, lift = 0): string {
-  const { name } = scene.shelves.find((x) => x.id === id)!;
-  const box = bounds(corners(s, size));
-  shelves.set(id, { box, label: project(inSpot(s, size[0] / 2, 0, size[2] * 0.62 + lift)) });
-  return `<g class="shelf" data-a="scene" data-v="${id}" data-shelf="${id}" aria-label="${name}">${poly(silhouette(s, size), 'transparent')}${art}</g>`;
-}
-
-const shadow = (s: Spot, [w, d]: Point) =>
-  poly([inSpot(s, -0.1, -0.28, 0), inSpot(s, w + 0.05, -0.28, 0), inSpot(s, w + 0.05, d, 0), inSpot(s, -0.1, d, 0)], '#04121d', 'opacity=".45"');
-
-/** An open shelf unit with boards at the given heights; `fill` draws what stands on each. */
-function unit(s: Spot, [w, d, h]: Point, boards: number[], fill: (board: number) => string, m: Material = TEAL, inside = '#17485a'): string {
-  const p = (u: number, b: number, z: number) => inSpot(s, u, b, z);
-  const far = s.face === 'y' ? 0 : w;
-  const near = s.face === 'y' ? w - 0.06 : 0;
-  return (
-    shadow(s, [w, d, h]) +
-    // Stops short of the near end, so it can't show past it.
-    poly([p(s.face === 'x' ? 0.03 : 0, d, 0), p(s.face === 'y' ? w - 0.03 : w, d, 0), p(s.face === 'y' ? w - 0.03 : w, d, h), p(s.face === 'x' ? 0.03 : 0, d, h)], inside) +
-    poly([p(far, 0, 0), p(far, d, 0), p(far, d, h), p(far, 0, h)], '#0f3346') +
-    boards.map((z, i) => block(s, [0, 0, z - 0.09], [w, d, 0.09], { ...IVORY, z: '#2c6474' }) + fill(i)).join('') +
-    block(s, [0, 0, 0], [w, 0.05, Math.max(boards[0]! - 0.09, 0.02)], m) +
-    block(s, [near, 0, 0], [0.06, d, h], m, EDGE) +
-    block(s, [0, 0, h], [w, d, 0.12], m, EDGE)
-  );
-}
-
-/** Glass: a light pane with a shine across it. Taps go through to what's behind. */
-function glass(s: Spot, [u, b, z]: Point, [w, h]: readonly [number, number], frame = EDGE): string {
-  const p = (pu: number, pz: number) => inSpot(s, u + pu * w, b, z + pz * h);
-  return `<g class="glass">${poly([p(0, 0), p(1, 0), p(1, 1), p(0, 1)], '#cfeef0', 'opacity=".07"')}${poly([p(0.16, 1), p(0.34, 1), p(0.14, 0), p(0, 0), p(0, 0.3)], '#ffffff', 'opacity=".07"')}${line([p(0, 0), p(1, 0), p(1, 1), p(0, 1), p(0, 0)], frame, 2.5)}</g>`;
-}
-
-const even = (words: string[], w: number, word: string, from = 0) => from + ((words.indexOf(word) + 0.5) * w) / words.length;
 
 function drinks(): string {
   const s: Spot = { face: 'x', at: [1.1, 6.3] };
@@ -307,9 +222,6 @@ function room(): string {
 function front(): string {
   const s: Spot = { face: 'y', at: [0, SIZE + 0.12] };
   const p = (u: number, z: number, b = 0) => inSpot(s, u, b, z);
-  const plant = (u: number) =>
-    block(s, [u, -0.62, 0], [0.46, 0.46, 0.34], IVORY) +
-    `<g transform="${onFace('y', p(u + 0.23, 0.3, -0.4))}">${[[-20, -14, 13], [0, -26, 16], [19, -13, 13], [-9, -10, 13], [10, -9, 12]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${['#3f6f4a', '#5d9163', '#4f8256', '#6fa573', '#3f6f4a'][i]}"/>`).join('')}</g>`;
   const from = 3.2;
   const to = 5.6;
   const door = (u: number) => glass(s, [u, 0, 0.08], [1.2, 1.9]) + line([p(u + (u === from ? 1.08 : 0.12), 0.8), p(u + (u === from ? 1.08 : 0.12), 1.2)], '#f6ecd8', 5);
@@ -326,8 +238,8 @@ function front(): string {
     block(s, [from - 0.2, -0.06, 2], [to - from + 0.4, 0.3, 0.46], TEAL, EDGE) +
     `<text transform="${onFace('y', p(from + 1.2, 2.09, -0.06))}" font-size="34" font-weight="900" letter-spacing="5" fill="#f6ecd8" text-anchor="middle">コンビニ</text>` +
     block(s, [to + 0.1, 0, 0], [SIZE - to - 0.1, 0.12, 0.3], NAVY, EDGE) +
-    plant(2.4) +
-    plant(6)
+    plant(s, [2.4, -0.62, 0]) +
+    plant(s, [6, -0.62, 0])
   );
 }
 
@@ -337,24 +249,8 @@ const baskets = () => {
   return shadow(s, [0.6, 0.5, 0]) + [0, 1, 2, 3].map((i) => block(s, [0, 0, 0.02 + i * 0.12], [0.6, 0.5, 0.1], i % 2 ? TEAL : STEEL, EDGE)).join('');
 };
 
-let art: Art | null = null;
-/** Drawn once, the first time it's needed. */
-export function konbini(): Art {
-  if (art) return art;
-  const defs = `<defs>${GOODS_IDS.map((id) => `<g id="${artId(id)}">${GOODS[id]!.body}</g>`).join('')}</defs>`;
-  // Back to front.
-  const svg = defs + room() + drinks() + bread() + atm() + register() + snacks() + daily() + noodles() + bento() + baskets() + frozen() + front();
-  const [left] = project([0, 11.1, 0]);
-  const [right] = project([SIZE, 0, 0]);
-  const [, top] = project([0, 0, WALL]);
-  const [, bottom] = project([SIZE, 11.1, 0]);
-  const pad = 14;
-  art = { svg, view: [left - pad, top - pad, right - left + pad * 2, bottom - top + pad * 2], shelves, goods };
-  return art;
-}
-
-/** A product on its own, for the word panel. Uses the drawings in the scene's <defs>. */
-export function goodPicture(word: string): string {
-  const { w, h } = GOODS[word]!;
-  return `<svg class="picture" viewBox="${-w / 2 - 4} ${-h - 4} ${w + 8} ${h + 8}" aria-hidden="true"><use href="#${artId(word)}"/></svg>`;
-}
+export const konbini = once(
+  (): Art =>
+    // Back to front.
+    finish(room() + drinks() + bread() + atm() + register() + snacks() + daily() + noodles() + bento() + baskets() + frozen() + front(), [SIZE, SIZE, WALL], 1.1),
+);
