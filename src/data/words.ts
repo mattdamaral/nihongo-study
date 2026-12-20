@@ -3,7 +3,7 @@
 // either from a word below or from GLOSS (a test checks this, for grammar.ts and talk.ts too).
 
 export type Pos = 'noun' | 'verb' | 'adjective' | 'phrase';
-export type DeckId = 'food' | 'verbs' | 'phrases' | 'people' | 'travel' | 'adjectives';
+export type DeckId = 'food' | 'verbs' | 'phrases' | 'people' | 'travel' | 'adjectives' | 'konbini';
 
 export interface Word {
   /** The word as written, e.g. 食べる. Saves use it, so don't change it once released. */
@@ -32,6 +32,7 @@ export const DECKS: Deck[] = [
   { id: 'people', name: 'People & Places', jp: '人と場所', about: 'Who and where' },
   { id: 'travel', name: 'Travel', jp: '旅行', about: 'Trains, hotels and getting around Japan' },
   { id: 'adjectives', name: 'Describing', jp: '形容詞', about: 'Big, small, tasty, fun' },
+  { id: 'konbini', name: 'Convenience Store', jp: 'コンビニ', about: 'Snacks, hot food and things you need' },
 ];
 
 type Row = [jp: string, en: string, sentence?: string, sentenceEn?: string, romaji?: string];
@@ -256,6 +257,41 @@ export const WORDS: Word[] = [
     ['悪[わる]い', 'bad', '天気[てんき] が 悪[わる]い です', 'The weather is bad.'],
     ['嫌[きら]い', 'disliked / to dislike', '魚[さかな] が 嫌[きら]い です', 'I don’t like fish.'],
   ]),
+  ...deck('konbini', 'noun', [
+    ['おにぎり', 'rice ball', 'おにぎり を 二[ふた]つ 買[か]います', 'I buy two rice balls.'],
+    ['サンドイッチ', 'sandwich', '朝[あさ] は サンドイッチ を 食[た]べます', 'In the morning, I eat a sandwich.'],
+    ['サラダ', 'salad', '毎日[まいにち] サラダ を 食[た]べます', 'I eat salad every day.'],
+    ['コーラ', 'cola', '冷[つめ]たい コーラ を ください', 'A cold cola, please.'],
+    ['カップ麺[めん]', 'cup noodles', 'コンビニ で カップ麺[めん] を 買[か]います', 'I buy cup noodles at the convenience store.'],
+    ['焼[や]きそば', 'yakisoba (fried noodles)', '焼[や]きそば は おいしい です', 'Yakisoba is delicious.'],
+    ['ポテトチップス', 'potato chips', 'ポテトチップス が 好[す]き です', 'I like potato chips.'],
+    ['チョコレート', 'chocolate', 'この チョコレート は 甘[あま]い です', 'This chocolate is sweet.'],
+    ['クッキー', 'cookie', '子[こ]ども と クッキー を 作[つく]ります', 'I make cookies with my child.'],
+    ['飴[あめ]', 'hard candy', '飴[あめ] を 三[みっ]つ 買[か]います', 'I buy three candies.'],
+    ['ガム', 'chewing gum', 'ガム は どこ です か', 'Where is the chewing gum?'],
+    ['せんべい', 'rice cracker', 'お茶[ちゃ] と せんべい が 好[す]き です', 'I like tea and rice crackers.'],
+    ['食[しょく]パン', 'sliced bread', 'スーパー で 食[しょく]パン を 買[か]います', 'I buy sliced bread at the supermarket.'],
+    ['メロンパン', 'melon bread (sweet bun)', 'この メロンパン は 甘[あま]い です', 'This melon bread is sweet.'],
+    ['カレーパン', 'curry bread', 'カレーパン は 辛[から]い です か', 'Is the curry bread spicy?'],
+    ['あんパン', 'red bean bun', 'あんパン と 牛乳[ぎゅうにゅう] を 買[か]います', 'I buy a red bean bun and milk.'],
+    ['氷[こおり]', 'ice', 'ジュース に 氷[こおり] を 入[い]れます', 'I put ice in my juice.'],
+    ['冷凍食品[れいとうしょくひん]', 'frozen food', '冷凍食品[れいとうしょくひん] は 便利[べんり] です', 'Frozen food is convenient.'],
+    ['レジ', 'cash register / checkout', 'レジ で 払[はら]います', 'I pay at the register.'],
+    ['店員[てんいん]', 'shop clerk', '店員[てんいん] に 聞[き]きます', 'I ask the shop clerk.'],
+    ['肉[にく]まん', 'steamed pork bun', '肉[にく]まん を 一[ひと]つ ください', 'One steamed pork bun, please.'],
+    ['唐揚[からあ]げ', 'fried chicken', 'この 唐揚[からあ]げ は 熱[あつ]い です', 'This fried chicken is hot.'],
+    ['おでん', 'oden (simmered stew)', '今日[きょう] は おでん を 食[た]べます', 'Today I eat oden.'],
+    ['袋[ふくろ]', 'bag', '袋[ふくろ] を ください', 'A bag, please.'],
+    ['レシート', 'receipt', 'レシート を お願[ねが]いします', 'The receipt, please.'],
+    ['現金[げんきん]', 'cash', '現金[げんきん] が ありません', 'I don’t have cash.'],
+    ['コピー機[き]', 'copy machine', 'コピー機[き] を 使[つか]います', 'I use the copy machine.'],
+    ['ゴミ箱[ばこ]', 'trash can', 'ゴミ箱[ばこ] は どこ です か', 'Where is the trash can?'],
+    ['雑誌[ざっし]', 'magazine', '雑誌[ざっし] を 読[よ]みます', 'I read a magazine.'],
+    ['電池[でんち]', 'battery', '電池[でんち] を 探[さが]します', 'I look for batteries.'],
+    ['マスク', 'face mask', 'マスク を 買[か]います', 'I buy a face mask.'],
+    ['ティッシュ', 'tissues', 'ティッシュ が あります か', 'Do you have tissues?'],
+    ['歯[は]ブラシ', 'toothbrush', 'ホテル に 歯[は]ブラシ が あります', 'There’s a toothbrush at the hotel.'],
+  ]),
 ];
 
 export const WORD_BY_ID = new Map(WORDS.map((w) => [w.id, w]));
@@ -305,7 +341,6 @@ export const GLOSS: Record<string, string> = {
   本: 'book',
   名前: 'name',
   天気: 'weather',
-  現金: 'cash',
   窓: 'window',
   ドア: 'door',
   お風呂: 'bath',

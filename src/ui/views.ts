@@ -87,8 +87,12 @@ export function home(): string {
 
 // --- Learn: every deck is open, in any order ---
 
+/** The two halves of Learn. */
+export const learnTabs = (current: 'learn' | 'grammar') =>
+  `<nav class="tabs" aria-label="Learn">${[['learn', 'Vocabulary'], ['grammar', 'Grammar']].map(([id, name]) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id!)}${name}</a>`).join('')}</nav>`;
+
 export const learn = () =>
-  `${title('Learn', 'Every category is open. Start anywhere, skip anything.')}
+  `${learnTabs('learn')}${title('Vocabulary', 'Every category is open. Start anywhere, skip anything.')}
   <div class="decks">${DECKS.map((d) => {
     const words = wordsIn(d.id);
     return `<button class="card deck" data-a="go" data-v="deck/${d.id}">${icon(d.id, 'big')}<span class="deck-jp" lang="ja">${d.jp}</span>
@@ -117,7 +121,7 @@ const pips = (w: Word) => {
   return `<span class="pips" title="${label}" role="img" aria-label="${label}">${[0, 2, 4].map((n) => `<i class="${box >= n ? 'on' : ''}"></i>`).join('')}</span>`;
 };
 
-const saveButton = (w: Word) => {
+export const saveButton = (w: Word) => {
   const on = state.saved.includes(w.id);
   return `<button class="icon-btn ${on ? 'on' : ''}" data-a="toggleSaved" data-v="${w.id}" aria-pressed="${on}" aria-label="Save ${w.en}">${icon('save')}</button>`;
 };
@@ -187,7 +191,7 @@ Object.assign(actions, {
   },
 } satisfies typeof actions);
 
-function dueText(w: Word): string {
+export function dueText(w: Word): string {
   const s = state.words[w.id];
   if (!s) return 'Not started';
   if (isDue(state, w)) return 'Due for review now';

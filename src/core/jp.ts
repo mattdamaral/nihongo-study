@@ -35,6 +35,8 @@ for (const [chars, sounds] of Object.entries(ROWS)) {
   [...chars].forEach((c, i) => (ROMAJI[c] = list[i]!));
 }
 const SMALL: Record<string, string> = { ゃ: 'a', ゅ: 'u', ょ: 'o' };
+/** Small vowels replace the one before them: ティ → ti, チェ → che. */
+const SMALL_VOWEL: Record<string, string> = { ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o' };
 
 /** Kana → romaji, spelled letter by letter: がっこう → gakkou, コーヒー → koohii. */
 export function toRomaji(text: string): string {
@@ -49,6 +51,8 @@ export function toRomaji(text: string): string {
     } else if (SMALL[c]) {
       // き+ゃ → kya, but し+ゃ → sha
       out = out.slice(0, -1) + (/(sh|ch|j)i$/.test(out) ? '' : 'y') + SMALL[c];
+    } else if (SMALL_VOWEL[c]) {
+      out = out.slice(0, -1) + SMALL_VOWEL[c];
     } else {
       const r = ROMAJI[c] ?? c;
       out += double ? (r.startsWith('ch') ? 't' : r[0]) + r : r;

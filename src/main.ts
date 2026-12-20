@@ -4,6 +4,7 @@ import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { grammar } from './ui/grammar';
 import { afterRunDraw, endRun, hasRun, runView } from './ui/run';
+import { leaveScenes, scenes, startScene, updateScene } from './ui/scenes';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
 import { hush } from './ui/speaker';
 import { leaveTour, tourOnHome } from './ui/tour';
@@ -15,16 +16,16 @@ const app = document.querySelector<HTMLElement>('#app')!;
 const NAV: [string, string][] = [
   ['home', 'Home'],
   ['learn', 'Learn'],
-  ['grammar', 'Grammar'],
+  ['scenes', 'Scenes'],
   ['practice', 'Practice'],
   ['reading', 'Reading'],
   ['library', 'Library'],
   ['stats', 'Statistics'],
   ['settings', 'Settings'],
 ];
-const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, practice, reading, library, stats, settings };
+const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, scenes, practice, reading, library, stats, settings };
 /** The tab to light up for screens that don't have their own. */
-const TAB_OF: Record<string, string> = { deck: 'learn', voice: 'settings' };
+const TAB_OF: Record<string, string> = { deck: 'learn', grammar: 'learn', voice: 'settings' };
 const inQuiz = () => hasSession() || hasRun();
 
 if (IS_DEV) {
@@ -50,12 +51,15 @@ onRender(() => {
     afterRunDraw();
     return;
   }
+  if (page === 'scenes' && updateScene()) return;
   const current = TAB_OF[page] ?? (SCREENS[page] ? page : 'home');
   app.innerHTML = `<div class="shell"><nav class="nav" aria-label="Main"><div class="brand"><i></i><div><b lang="ja">日本語</b><span>Nihongo Study</span></div></div>
     ${NAV.map(([id, name]) => `<a href="#/${id}" class="nav-${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id)}<span>${name}</span></a>`).join('')}${bands()}</nav>
     <main class="page">${(SCREENS[page] ?? home)(arg)}</main></div>`;
   restoreSearch();
   fillVoices();
+  if (page === 'scenes') startScene();
+  else leaveScenes();
   if (current === 'home') tourOnHome();
   else leaveTour();
 });

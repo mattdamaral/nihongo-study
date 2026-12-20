@@ -15,8 +15,10 @@ export function replaceState(next: State) {
 
 export const route = () => location.hash.replace(/^#\/?/, '').split('/');
 
-export function go(path: string) {
+/** `replace` swaps the current history entry, so the back button skips it. */
+export function go(path: string, replace = false) {
   if (location.hash === `#/${path}`) refresh();
+  else if (replace) location.replace(`#/${path}`);
   else location.hash = `#/${path}`;
 }
 
@@ -33,11 +35,20 @@ export const actions: Record<string, (value: string, el: HTMLElement) => void> =
     go(path);
   },
   closeSheet,
+  back: () => history.back(),
 };
 
 document.addEventListener('click', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('[data-a]');
   if (el) actions[el.dataset.a!]?.(el.dataset.v ?? '', el);
+});
+
+// Things in a drawing aren't real buttons, so the keyboard needs help with them.
+document.addEventListener('keydown', (e) => {
+  const el = e.target as Element;
+  if ((e.key !== 'Enter' && e.key !== ' ') || !el.matches('g[data-a]')) return;
+  e.preventDefault();
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 });
 
 // --- Sheet (dialog) and toast ---
@@ -70,6 +81,7 @@ const ICONS: Record<string, string> = {
   home: '<path d="M3 11 12 4l9 7M6 9v11h12V9M10 20v-6h4v6"/>',
   learn: '<path d="M4 5h12v15H4zM8 5V3h12v14h-4"/>',
   grammar: '<path d="M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z"/>',
+  scenes: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/>',
   practice: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   reading: '<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>',
   library: '<path d="M5 4v16M9 4v16M13 5l5 15M4 20h16"/>',
@@ -90,6 +102,11 @@ const ICONS: Record<string, string> = {
   people: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 2-7 6-7s6 3 6 7M15 5a3 3 0 0 1 0 6M17 14c3 0 4 3 4 6"/>',
   speaker: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   travel: '<path d="M6 4h12v12H6zM6 10h12M9 16l-3 4M15 16l3 4M9.5 13h.01M14.5 13h.01"/>',
+  konbini: '<path d="M5 8h14l-1 13H6zM9 11V7a3 3 0 0 1 6 0v4"/>',
+  hotel: '<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-8v6"/><circle cx="6.5" cy="11.5" r="1.8"/>',
+  airport: '<path d="M12 3c1 0 1.5 1 1.5 2.5V9l7.5 4.5v2L13.5 13v4.5l2.5 2V21l-4-1-4 1v-1.5l2.5-2V13L3 15.5v-2L10.5 9V5.5C10.5 4 11 3 12 3z"/>',
+  supermarket: '<path d="M3 4h3l2.5 11h9.5l2-8H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  eye: '<path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/>',
   adjectives: '<path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18"/>',
 };
 

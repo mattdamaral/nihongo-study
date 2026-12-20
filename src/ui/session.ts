@@ -41,6 +41,8 @@ interface Session {
   cue: 'card' | 'question' | 'answer' | null;
   /** When the current question was answered (epoch ms). */
   answeredAt: number;
+  /** Where it was started from, if leaving should go back there instead of Home. */
+  from: string;
 }
 
 export const DOUBLE_TAP_MS = 300;
@@ -49,7 +51,7 @@ let s: Session | null = null;
 export const hasSession = () => s !== null;
 export const endSession = () => void (s = null);
 
-function begin(cards: Word[], queue: Item[], modes: Mode[] = []) {
+function begin(cards: Word[], queue: Item[], modes: Mode[], from: string) {
   if (!cards.length && !queue.length) return;
   s = {
     modes,
@@ -69,17 +71,18 @@ function begin(cards: Word[], queue: Item[], modes: Mode[] = []) {
     quiet: false,
     cue: 'card',
     answeredAt: 0,
+    from,
   };
   if (!cards.length) ask();
   go('session');
 }
 
-/** Shows the words as cards, then asks about them. */
-export const startLesson = (words: Word[]) => begin(words, []);
+/** Shows the words as cards, then asks about them. `from` names the screen to go back to, if not Home. */
+export const startLesson = (words: Word[], from = '') => begin(words, [], [], from);
 /** Asks about `words` with the given question types, or a mix of all of them if none are given. */
-export function startPractice(words: Word[], modes: Mode[] = []) {
+export function startPractice(words: Word[], modes: Mode[] = [], from = '') {
   const each = modes.length ? assignModes(words, modes) : [];
-  begin([], words.map((word, i) => ({ word, mode: each[i] ?? 'mixed' })), modes);
+  begin([], words.map((word, i) => ({ word, mode: each[i] ?? 'mixed' })), modes, from);
 }
 
 const isListening = (mode: ModeChoice) => mode === 'listen' || mode === 'dictation';
@@ -209,7 +212,7 @@ Object.assign(actions, {
     go('session');
     window.scrollTo(0, 0);
   },
-  retryMissed: () => startPractice(shuffle([...s!.missed]), s!.modes),
+  retryMissed: () => startPractice(shuffle([...s!.missed]), s!.modes, s!.from),
 } satisfies typeof actions);
 
 document.addEventListener('submit', (e) => {
@@ -224,8 +227,12 @@ document.addEventListener('keydown', (e) => {
   if (s?.q?.choices[i] && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) actions.pick!(String(i), document.body);
 });
 
-export const top = (label: string, done: number, total: number, exit = 'home') =>
-  `<header class="session-top"><button class="icon-btn" data-a="go" data-v="${exit}" aria-label="Leave">${icon('close')}</button><span>${label}</span>${bar(percent(done, total), 'Session progress')}<span class="count">${Math.min(done + 1, total)} / ${total}</span></header>`;
+/** Where leaving goes: a screen, or 'back' to where the session was started (it's one history entry). */
+const exitTo = () => (s?.from ? 'back' : 'home');
+const exitAction = (exit: string) => (exit === 'back' ? 'data-a="back"' : `data-a="go" data-v="${exit}"`);
+
+export const top = (label: string, done: number, total: number, exit = exitTo()) =>
+  `<header class="session-top"><button class="icon-btn" ${exitAction(exit)} aria-label="Leave">${icon('close')}</button><span>${label}</span>${bar(percent(done, total), 'Session progress')}<span class="count">${Math.min(done + 1, total)} / ${total}</span></header>`;
 
 export function session(): string {
   if (!s) return '';
@@ -327,7 +334,7 @@ function summary(): string {
     <p>${asked ? `${score} of ${asked} right on the first try.` : `${plural(cards.length, 'word')} marked as known.`}</p>
     ${missed.size ? `<ul class="missed">${[...missed].map((w) => `<li>${wordBlock(w)}<span>${w.en}</span></li>`).join('')}</ul>` : ''}
     <div class="row center">${missed.size ? `<button class="btn" data-a="retryMissed">Practice ${missed.size === 1 ? 'this word' : 'these words'}</button>` : ''}
-    <button class="btn gold" data-a="go" data-v="home" data-focus>Back home</button></div></section></main>`;
+    <button class="btn gold" ${exitAction(exitTo())} data-focus>Back ${s!.from ? `to ${s!.from}` : 'home'}</button></div></section></main>`;
 }
 
 /** After each draw: show the typed text safely and put the keyboard where it's needed. */

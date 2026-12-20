@@ -1,0 +1,294 @@
+// The Scenes tab: a list of places, and a drawing of each one to explore.
+// The address says what's open: scenes/<place>/<shelf>/<product number>.
+import { goodPicture, konbini, type Art } from '../art/konbini';
+import type { Box } from '../art/iso';
+import { SCENE_BY_ID, SCENES, type Scene, type Shelf } from '../data/scenes';
+import { WORD_BY_ID, type Word } from '../data/words';
+import { hasKanji, plain, ruby, spokenToken, wordKana, wordRomaji } from '../core/jp';
+import { drawWords } from '../core/quiz';
+import { isLearned } from '../core/state';
+import { actions, bar, go, icon, percent, plural, refresh, route, state } from './app';
+import { startLesson, startPractice } from './session';
+import { sayAll, speakButton } from './speaker';
+import { canSpeak } from './speech';
+import { dueText, example, saveButton, title } from './views';
+
+const ART: Record<string, () => Art> = { konbini };
+const LESSON_SIZE = 5;
+/** Space left around a shelf when zoomed in. */
+const MARGIN = 1.12;
+
+const wordsOf = (shelves: Shelf[]): Word[] => shelves.flatMap((s) => s.words.map((id) => WORD_BY_ID.get(id)!));
+const learnedIn = (words: Word[]) => words.filter((w) => isLearned(state, w)).length;
+
+/** Not saved: the names start hidden, so there's something to find. */
+let showNames = false;
+
+// --- Pages ---
+
+export function scenes(id = ''): string {
+  const scene = SCENE_BY_ID.get(id);
+  return scene?.shelves.length ? scenePage(scene) : placeList();
+}
+
+const placeList = () =>
+  `${title('Scenes', 'Explore a place and tap what you see to learn its word.')}
+  <div class="decks">${SCENES.map((s) => {
+    const words = wordsOf(s.shelves);
+    const top = `${icon(PLACE_ICON[s.id] ?? s.id, 'big')}<span class="deck-jp jp" lang="ja">${ruby(s.jp, state.furigana)}</span><h2>${s.name}</h2><p>${s.about}</p>`;
+    return words.length
+      ? `<button class="card deck" data-a="go" data-v="scenes/${s.id}">${top}${bar(percent(learnedIn(words), words.length), `${s.name} progress`)}<small>${learnedIn(words)} / ${plural(words.length, 'word')}</small></button>`
+      : `<div class="card deck soon">${top}<span class="chip">Soon</span></div>`;
+  }).join('')}</div>`;
+
+const PLACE_ICON: Record<string, string> = { konbini: 'scenes', restaurant: 'food', station: 'travel' };
+
+function scenePage(s: Scene): string {
+  const { svg } = ART[s.id]!();
+  return `${title(s.name, `<span lang="ja">${plain(s.jp)}</span>`, `<button class="icon-btn" data-a="sceneUp" aria-label="Back">${icon('back')}</button>`)}
+    <div class="scene-wrap"><div class="scene" id="scene" data-scene="${s.id}" data-a="scene" data-v=""><svg class="scene-art" aria-label="${s.name}">${svg}</svg>
+      <div class="scene-names" aria-hidden="true">${s.shelves.map((x) => `<span data-name="${x.id}"><b lang="ja">${plain(x.jp)}</b>${x.name}</span>`).join('')}</div>
+      <p class="scene-title" aria-live="polite"></p></div>
+      <section class="good-panel" aria-label="Word" tabindex="-1" inert></section></div>
+    <div id="scene-more"></div>`;
+}
+
+// --- What's open ---
+
+interface Open {
+  scene: Scene;
+  shelf: Shelf | undefined;
+  /** The product's word, and its position on the shelf. */
+  word: Word | undefined;
+  index: number;
+}
+
+function opened(): Open | null {
+  const [page, id = '', shelfId, n] = route();
+  const scene = SCENE_BY_ID.get(id);
+  if (page !== 'scenes' || !scene?.shelves.length) return null;
+  const shelf = scene.shelves.find((s) => s.id === shelfId);
+  const index = Number(n) - 1;
+  return { scene, shelf, word: WORD_BY_ID.get(shelf?.words[index] ?? ''), index };
+}
+
+const pathTo = (o: Open, shelf = '', n = 0) => ['scenes', o.scene.id, ...(shelf ? [shelf] : []), ...(n ? [n] : [])].join('/');
+
+// --- Going up a level ---
+
+/** The Scenes addresses in the browser history, up to the current one. */
+let trail: string[] = [];
+let replaced = false;
+
+function track() {
+  const path = route().join('/');
+  if (trail.at(-1) === path) return;
+  if (trail.at(-2) === path) trail.pop();
+  else if (replaced) trail.splice(-1, 1, path);
+  else trail.push(path);
+  replaced = false;
+}
+
+function swap(path: string) {
+  replaced = true;
+  go(path, true);
+}
+
+/** Product → shelf → store → list. Uses the history when it can, so the phone's back button stays in step. */
+function up() {
+  const o = opened();
+  if (!o) return;
+  const parent = o.word ? pathTo(o, o.shelf!.id) : o.shelf ? pathTo(o) : 'scenes';
+  if (trail.at(-2) === parent) history.back();
+  else swap(parent);
+}
+
+/** Call when another tab is drawn. */
+export const leaveScenes = () => void (trail = []);
+
+// --- Drawing what's open ---
+
+let lastWord: Word | undefined;
+
+/** Call after a Scenes page is drawn. */
+export function startScene() {
+  lastWord = undefined;
+  track();
+  show(false);
+}
+
+/** Moves the open scene to the current address. False if it isn't on screen yet. */
+export function updateScene(): boolean {
+  const el = document.querySelector<HTMLElement>('#scene');
+  const o = opened();
+  if (!el || !o || el.dataset.scene !== o.scene.id) return false;
+  track();
+  show(true);
+  return true;
+}
+
+function show(animate: boolean) {
+  const o = opened();
+  const stage = document.querySelector<HTMLElement>('#scene');
+  if (!o || !stage) return;
+  const { shelf, word } = o;
+
+  stage.classList.toggle('is-zoomed', !!shelf);
+  stage.classList.toggle('has-names', showNames && !shelf);
+  stage.querySelectorAll<SVGGElement>('.shelf').forEach((g) => {
+    const on = g.dataset.shelf === shelf?.id;
+    g.classList.toggle('is-open', on);
+    setButton(g, !shelf);
+    g.toggleAttribute('inert', !!shelf && !on);
+    g.querySelectorAll<SVGGElement>('.good').forEach((x) => {
+      setButton(x, on);
+      x.classList.toggle('is-on', on && x.dataset.good === word?.id);
+    });
+  });
+  stage.querySelector('.scene-title')!.innerHTML = shelf
+    ? `<b class="jp" lang="ja">${ruby(shelf.jp, state.furigana)}</b>${plain(shelf.jp) === shelf.name ? '' : `<span>${shelf.name}</span>`}`
+    : '<span>Tap a shelf to look closer</span>';
+  document.querySelector('#scene-more')!.innerHTML = shelf ? shelfActions(shelf) : overview(o);
+
+  showPanel(o);
+  place(o, animate);
+  if (word && word !== lastWord && state.autoplay && canSpeak) {
+    void sayAll([{ text: spokenToken(word.jp), el: document.querySelector('.good-panel .speak') }], { auto: true });
+  }
+  lastWord = word;
+}
+
+function setButton(g: SVGGElement, on: boolean) {
+  if (on) {
+    g.setAttribute('role', 'button');
+    g.setAttribute('tabindex', '0');
+  } else {
+    g.removeAttribute('role');
+    g.removeAttribute('tabindex');
+  }
+}
+
+/** Moves the drawing so the open shelf fills the view, or the open product sits beside its panel. */
+function place(o: Open, animate: boolean) {
+  const stage = document.querySelector<HTMLElement>('#scene')!;
+  const panel = document.querySelector<HTMLElement>('.good-panel')!;
+  const svg = stage.querySelector<SVGSVGElement>('.scene-art')!;
+  const { view, shelves, goods } = ART[o.scene.id]!();
+  const { clientWidth: W, clientHeight: H } = stage;
+  /** Screen pixels per drawing unit for a box to fit the view. */
+  const fit = ([, , w, h]: Box, margin = MARGIN) => Math.min(W / (w * margin), H / (h * margin));
+
+  const base = fit(view, 1);
+  const shelfBox = o.shelf && shelves.get(o.shelf.id)!.box;
+  const target = (o.word && goods.get(o.word.id)) ?? shelfBox ?? view;
+  const scale = shelfBox ? fit(shelfBox) : base;
+  let width = W;
+  let height = H;
+  if (o.word) {
+    // On phones the panel covers the bottom of the screen; on wide ones, the side of the scene.
+    if (getComputedStyle(panel).position === 'fixed') {
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      height = Math.min(Math.max(window.innerHeight - panel.offsetHeight - top, 60), H);
+    } else width = panel.offsetLeft;
+  }
+  const x = width / 2 - (target[0] + target[2] / 2 - view[0]) * scale;
+  const y = height / 2 - (target[1] + target[3] / 2 - view[1]) * scale;
+  svg.setAttribute('viewBox', view.join(' '));
+  svg.classList.toggle('is-moving', animate);
+  Object.assign(svg.style, { width: `${view[2] * base}px`, height: `${view[3] * base}px`, transform: `translate(${x}px, ${y}px) scale(${scale / base})` });
+
+  if (o.shelf) return;
+  stage.querySelectorAll<HTMLElement>('[data-name]').forEach((el) => {
+    const [lx, ly] = shelves.get(el.dataset.name!)!.label;
+    Object.assign(el.style, { left: `${x + (lx - view[0]) * base}px`, top: `${y + (ly - view[1]) * base}px` });
+  });
+}
+
+// --- Under the scene ---
+
+const overview = ({ scene }: Open) =>
+  `<button class="card switch" role="switch" aria-checked="${showNames}" data-a="sceneNames">${icon('eye')}<span>Section labels</span><i></i></button>
+  <section class="shelves"><h2>Sections</h2>${scene.shelves
+    .map((s) => {
+      const words = wordsOf([s]);
+      return `<button class="opt" data-a="scene" data-v="${s.id}"><b lang="ja">${plain(s.jp)}</b><span>${s.name} · ${learnedIn(words)} / ${words.length}</span></button>`;
+    })
+    .join('')}</section>`;
+
+const newOn = (s: Shelf) => wordsOf([s]).filter((w) => !isLearned(state, w)).slice(0, LESSON_SIZE);
+
+function shelfActions(s: Shelf): string {
+  const words = wordsOf([s]);
+  const fresh = newOn(s).length;
+  const learned = learnedIn(words);
+  return `<p class="muted">Tap a glowing item to learn its word. ${learned} / ${words.length} learned.</p>
+    ${fresh ? `<button class="btn gold wide" data-a="shelfLearn">Learn ${plural(fresh, 'new word')} ${icon('next')}</button>` : ''}
+    ${learned ? `<button class="btn wide" data-a="shelfPractice">Practice learned words</button>` : ''}`;
+}
+
+// --- The word panel ---
+
+function showPanel({ shelf, word: w, index }: Open) {
+  const panel = document.querySelector<HTMLElement>('.good-panel')!;
+  const wasOpen = !panel.inert;
+  const step = (document.activeElement as HTMLElement | null)?.dataset.step;
+  panel.inert = !w;
+  panel.classList.toggle('is-open', !!w);
+  if (!w) {
+    // Back to the product, for whoever is using a keyboard.
+    if (wasOpen && lastWord) document.querySelector<SVGGElement>(`[data-good="${lastWord.id}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  const n = shelf!.words.length;
+  const turn = (by: number, name: string, ic: string) =>
+    `<button class="icon-btn" data-a="sceneStep" data-v="${by}" data-step="${by}" aria-label="${name}">${icon(ic)}</button>`;
+  panel.innerHTML = `<div class="split"><span class="row">${turn(-1, 'Previous item', 'back')}<b class="count">${index + 1} / ${n}</b>${turn(1, 'Next item', 'next')}</span>
+      <span class="row">${saveButton(w)}<button class="icon-btn" data-a="sceneUp" aria-label="Close">${icon('close')}</button></span></div>
+    <div class="good-main">${goodPicture(w.id)}<div><h2 lang="ja">${plain(w.jp)}</h2>${hasKanji(w.id) ? `<p class="kana" lang="ja">${wordKana(w)}</p>` : ''}<p class="romaji">${wordRomaji(w)}</p><p>${w.en}</p></div>${speakButton(spokenToken(w.jp))}</div>
+    ${example(w)}
+    <div class="split"><span class="muted">${isLearned(state, w) ? dueText(w) : 'Not learned yet'}</span>${isLearned(state, w) ? '' : `<button class="btn" data-a="known" data-v="${w.id}">I know this</button>`}</div>`;
+  const again = step && panel.querySelector<HTMLElement>(`[data-step="${step}"]`);
+  if (again) again.focus({ preventScroll: true });
+  else if (!wasOpen) panel.focus({ preventScroll: true });
+}
+
+Object.assign(actions, {
+  scene: (value: string) => {
+    const o = opened();
+    if (!o) return;
+    const [id, n] = value.split('/');
+    if (!o.shelf) {
+      if (id) go(pathTo(o, id));
+    } else if (id === o.shelf.id && n) {
+      if (o.word) swap(pathTo(o, id, Number(n)));
+      else go(pathTo(o, id, Number(n)));
+    } else if (o.word) up();
+  },
+  sceneUp: up,
+  sceneStep: (by: string) => {
+    const o = opened()!;
+    const n = o.shelf!.words.length;
+    swap(pathTo(o, o.shelf!.id, ((o.index + Number(by) + n) % n) + 1));
+  },
+  sceneNames: () => {
+    showNames = !showNames;
+    refresh();
+    document.querySelector<HTMLElement>('.switch')!.focus({ preventScroll: true });
+  },
+  shelfLearn: () => {
+    const { scene, shelf } = opened()!;
+    startLesson(newOn(shelf!), `the ${scene.name.toLowerCase()}`);
+  },
+  shelfPractice: () => {
+    const { scene, shelf } = opened()!;
+    startPractice(drawWords(state, wordsOf([shelf!]).filter((w) => isLearned(state, w))), [], `the ${scene.name.toLowerCase()}`);
+  },
+} satisfies typeof actions);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]') && opened()?.shelf) up();
+});
+window.addEventListener('resize', () => {
+  const o = opened();
+  if (o && document.querySelector('#scene')) place(o, false);
+});

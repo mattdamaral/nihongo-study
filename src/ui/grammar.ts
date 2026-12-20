@@ -6,7 +6,7 @@ import { answerGrammar } from '../core/state';
 import { actions, bar, icon, percent, plural, state } from './app';
 import { startRun, type Card } from './run';
 import { speakButton } from './speaker';
-import { mixed, sentenceBox, title } from './views';
+import { learnTabs, mixed, sentenceBox, title } from './views';
 
 const REVIEW_SIZE = 10;
 
@@ -20,7 +20,7 @@ export function grammar(id = ''): string {
   if (t) return lesson(t);
   const started = TOPICS.filter(isStarted);
   const groups = [...new Set(TOPICS.map((x) => x.group))];
-  return `${title('Grammar', 'Short lessons on how sentences work. Start anywhere.')}
+  return `${learnTabs('grammar')}${title('Grammar', 'Short lessons on how sentences work. Start anywhere.')}
     ${started.length ? `<button class="btn gold wide" data-a="grammarReview">Review ${plural(started.length, 'started lesson')} ${icon('next')}</button>` : ''}
     ${groups
       .map(

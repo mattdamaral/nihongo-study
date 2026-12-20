@@ -76,12 +76,13 @@ describe('grammar', () => {
 
 describe('japanese helpers', () => {
   it('writes romaji', () => {
-    expect(['がっこう', 'コーヒー', 'ぎゅうにゅう', 'おちゃ', 'じゅういちじ'].map(toRomaji)).toEqual([
+    expect(['がっこう', 'コーヒー', 'ぎゅうにゅう', 'おちゃ', 'じゅういちじ', 'ティッシュ'].map(toRomaji)).toEqual([
       'gakkou',
       'koohii',
       'gyuunyuu',
       'ocha',
       'juuichiji',
+      'tisshu',
     ]);
     expect(sentenceRomaji('私[わたし] は 寿司[すし] を 食[た]べます')).toBe('watashi wa sushi o tabemasu');
   });
