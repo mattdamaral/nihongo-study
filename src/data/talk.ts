@@ -24,21 +24,24 @@ export interface WrongReply extends Line {
 }
 export interface Exchange {
   q: Line;
+  /** Word id of a product shown with the question. */
+  picture?: string;
   right: Line[];
   wrong: WrongReply[];
 }
 export interface Pattern {
   id: string;
-  topic: TalkTopic;
+  /** Scene questions have no topic. */
+  topic?: TalkTopic;
   all: () => Exchange[];
 }
 
-type N = readonly [jp: string, en: string];
+export type N = readonly [jp: string, en: string];
 const join = (...parts: string[]) => parts.filter(Boolean).join(' ');
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const quote = (jp: string) => jp.replaceAll(' ', '');
-const line = (jp: string, en: string): Line => ({ jp, en: cap(en) });
-const bad = (kind: string, jp: string, en: string, why: string): WrongReply => ({ ...line(jp, en), kind, why });
+export const line = (jp: string, en: string): Line => ({ jp, en: cap(en) });
+export const bad = (kind: string, jp: string, en: string, why: string): WrongReply => ({ ...line(jp, en), kind, why });
 
 // --- People and days ---
 
@@ -401,8 +404,8 @@ function openQuestions(v: Verb, dim: Dim, want: boolean): Exchange[] {
 }
 
 /** はい with a “not”, or いいえ with a plain yes. */
-const CLASH_YES = 'はい agrees, so “not” can’t follow it.';
-const CLASH_NO = 'いいえ disagrees, so it needs a “not” form after it.';
+export const CLASH_YES = 'はい agrees, so “not” can’t follow it.';
+export const CLASH_NO = 'いいえ disagrees, so it needs a “not” form after it.';
 
 /** Questions answered with yes or no: 明日 寿司を 食べますか. */
 function yesNoQuestions(v: Verb, dim: Dim, want: boolean): Exchange[] {
@@ -460,7 +463,7 @@ const SAYS: Record<Kind, string> = {
   people: 'how many people there are',
   quality: 'what something is like',
 };
-const SHORT: Record<Kind, N[]> = {
+export const SHORT: Record<Kind, N[]> = {
   thing: [...FOODS, ...DRINKS].map(([jp, en]): N => [jp, `it’s ${en}`]),
   person: [['友[とも]だち', 'it’s my friend'], ['先生[せんせい]', 'it’s my teacher'], ['田中[たなか]さん', 'it’s Tanaka']],
   place: [['駅[えき] の 近[ちか]く', 'it’s near the station'], ['ホテル の 近[ちか]く', 'it’s near the hotel'], ['公園[こうえん] の 近[ちか]く', 'it’s near the park'], ['あそこ', 'it’s over there']],
@@ -471,11 +474,11 @@ const SHORT: Record<Kind, N[]> = {
   quality: [['新[あたら]しい', 'it’s new'], ['有名[ゆうめい]', 'it’s famous'], ['きれい', 'it’s beautiful']],
 };
 const desu = ([jp, en]: N): [string, string] => [`${jp} です`, `${en}.`];
-const right = (n: N) => line(...desu(n));
+export const right = (n: N) => line(...desu(n));
 /** Replies of other kinds, for a question that `asks` something else. */
-const unrelated = (asks: string, kinds: Kind[], skip = '') =>
+export const unrelated = (asks: string, kinds: Kind[], skip = '') =>
   kinds.flatMap((k) => SHORT[k].filter(([jp]) => !skip || !jp.includes(skip)).map((n) => bad(k, ...desu(n), `${asks}, but this says ${SAYS[k]}.`)));
-const yesTo = (asks: string, n: N) => bad('yes', join('はい、', desu(n)[0]), `yes, ${desu(n)[1]}`, `はい answers a yes/no question. ${asks}.`);
+export const yesTo = (asks: string, n: N) => bad('yes', join('はい、', desu(n)[0]), `yes, ${desu(n)[1]}`, `はい answers a yes/no question. ${asks}.`);
 
 const only = (id: string, topic: TalkTopic, all: () => Exchange[]): Pattern => ({ id, topic, all });
 

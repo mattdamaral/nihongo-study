@@ -596,6 +596,7 @@ export const GLOSS: Record<string, string> = {
   勉強します: 'study (polite form of 勉強する)',
   働きます: 'work (polite form of 働く)',
   休みます: 'rest (polite form of 休む)',
+  いります: 'need (polite form of 要る)',
   走ります: 'run (polite form of 走る)',
   泳ぎます: 'swim (polite form of 泳ぐ)',
   塗ります: 'put on / spread (polite form of 塗る)',

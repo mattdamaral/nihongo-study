@@ -83,6 +83,7 @@ const ICONS: Record<string, string> = {
   grammar: '<path d="M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z"/>',
   scenes: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/>',
   practice: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  talk: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
   reading: '<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>',
   library: '<path d="M5 4v16M9 4v16M13 5l5 15M4 20h16"/>',
   stats: '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>',

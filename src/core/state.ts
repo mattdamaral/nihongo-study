@@ -1,5 +1,6 @@
 // Everything the app remembers. Saved to localStorage; no account, no server.
 import { TOPIC_BY_ID } from '../data/grammar';
+import { SCENE_PATTERN_IDS } from '../data/scene-talk';
 import { PATTERN_IDS } from '../data/talk';
 import { WORD_BY_ID, type Word } from '../data/words';
 import { IS_DEV } from './build';
@@ -89,7 +90,7 @@ export function parseState(raw: unknown): State | null {
     if (known.length) s.grammar[id] = Object.fromEntries(known.map((q) => [q.jp, (answers as Record<string, boolean>)[q.jp]!]));
   }
   for (const [id, right] of Object.entries(isObj(raw.talk) ? raw.talk : {})) {
-    if (PATTERN_IDS.has(id) && typeof right === 'boolean') s.talk[id] = right;
+    if ((PATTERN_IDS.has(id) || SCENE_PATTERN_IDS.has(id)) && typeof right === 'boolean') s.talk[id] = right;
   }
   for (const [day, n] of Object.entries(isObj(raw.days) ? raw.days : {})) {
     if (/^\d{4}-\d\d-\d\d$/.test(day) && count(n)) s.days[day] = count(n);

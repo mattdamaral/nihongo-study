@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOPICS } from '../src/data/grammar';
+import { SCENE_PATTERNS } from '../src/data/scene-talk';
 import { PATTERNS } from '../src/data/talk';
 import { GLOSS, WORDS } from '../src/data/words';
 import { define, hasKanji, kana, plain, sameSentence, sentenceRomaji, spokenSentence, spokenToken, tokens, toRomaji, wordRomaji } from '../src/core/jp';
@@ -27,7 +28,7 @@ describe('word data', () => {
   it('can define every sentence token, with no unused glosses', () => {
     const used = new Set<string>();
     const grammar = TOPICS.flatMap((t) => [...t.examples, ...t.questions]);
-    const talk = PATTERNS.flatMap((p) => p.all().flatMap((x) => [x.q, ...x.right, ...x.wrong]));
+    const talk = [...PATTERNS, ...[...SCENE_PATTERNS.values()].flat()].flatMap((p) => p.all().flatMap((x) => [x.q, ...x.right, ...x.wrong]));
     for (const t of new Set(talk.flatMap((l) => tokens(l.jp)))) used.add(plain(t).replace('、', ''));
     for (const s of [...WORDS.flatMap((w) => w.sentence ?? []), ...grammar]) {
       for (const t of tokens(s.jp)) {

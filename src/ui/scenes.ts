@@ -3,18 +3,23 @@
 import type { Box } from '../art/iso';
 import { goodPicture } from '../art/kit';
 import { ART } from '../art/scenes';
+import { SCENE_PATTERNS } from '../data/scene-talk';
 import { placeOf, PLACES, SCENE_BY_ID, type Scene, type Shelf } from '../data/scenes';
 import { WORD_BY_ID, type Word } from '../data/words';
-import { hasReading, plain, ruby, spokenToken, wordKana, wordRomaji } from '../core/jp';
+import { hasReading, plain, ruby, spokenToken, tokens, wordKana, wordRomaji } from '../core/jp';
 import { drawWords } from '../core/quiz';
 import { isLearned } from '../core/state';
+import { drawFrom, makeTalk, readyOf, wordIn, type Unknown } from '../core/talk';
 import { actions, bar, go, icon, percent, plural, refresh, route, state } from './app';
+import { startRun } from './run';
 import { startLesson, startPractice } from './session';
+import { talkQuestion } from './talk';
 import { sayAll, speakButton } from './speaker';
 import { canSpeak } from './speech';
 import { dueText, example, saveButton, title } from './views';
 
 const LESSON_SIZE = 5;
+const QUESTIONS = 10;
 /** Space left around a shelf when zoomed in. */
 const MARGIN = 1.12;
 
@@ -249,8 +254,26 @@ function place(o: Open, animate: boolean) {
 
 // --- Under the scene ---
 
+/** Scene words that a line uses and that haven't been learned. Other words don't count: they're how anyone asks. */
+const unknownIn = (scene: Scene): Unknown => {
+  const mine = new Set(wordsOf(scene.shelves).map((w) => w.id));
+  return ({ jp }) => tokens(jp).filter((t) => {
+    const id = wordIn(t);
+    return id && mine.has(id) && !state.words[id];
+  }).length;
+};
+const questionsIn = (scene: Scene) => readyOf(SCENE_PATTERNS.get(scene.id) ?? [], unknownIn(scene));
+
+function practiceButtons(scene: Scene): string {
+  const learned = learnedIn(wordsOf(scene.shelves));
+  const button = (action: string, name: string, about: string, on: boolean) =>
+    `<button class="card scene-practice" data-a="${action}"${on ? '' : ' disabled'}>${icon(action === 'scenePractice' ? 'practice' : 'talk')}<b>${name}</b><small>${on ? about : 'Learn words here first'}</small></button>`;
+  return `<div class="scene-practices">${button('scenePractice', 'Practice words', plural(learned, 'learned word'), learned > 0)}${button('sceneQuestions', 'Practice questions', 'Things people ask here', questionsIn(scene).length > 0)}</div>`;
+}
+
 const overview = ({ scene }: Open) =>
   `<button class="card switch" role="switch" aria-checked="${showNames}" data-a="sceneNames">${icon('eye')}<span>Section labels</span><i></i></button>
+  ${practiceButtons(scene)}
   <section class="shelves"><h2>Sections</h2>${scene.shelves
     .map((s) => {
       const words = wordsOf([s]);
@@ -338,6 +361,21 @@ Object.assign(actions, {
   shelfLearn: () => {
     const { scene, shelf } = opened()!;
     startLesson(newOn(shelf!), `the ${scene.name.toLowerCase()}`);
+  },
+  scenePractice: () => {
+    const { scene } = opened()!;
+    startPractice(drawWords(state, wordsOf(scene.shelves).filter((w) => isLearned(state, w))), [], `the ${scene.name.toLowerCase()}`);
+  },
+  sceneQuestions: () => {
+    const { scene } = opened()!;
+    const unknown = unknownIn(scene);
+    const make = (p: Parameters<typeof makeTalk>[1]) => makeTalk(state, p, false, Math.random, unknown);
+    const back = `scenes/${scene.id}`;
+    startRun(drawFrom(state, questionsIn(scene), QUESTIONS, make).map((t) => talkQuestion(t, () => make(t.pattern))), {
+      label: `${scene.name} questions`,
+      back,
+      exits: [[`Back to the ${scene.name.toLowerCase()}`, back]],
+    });
   },
   shelfPractice: () => {
     const { scene, shelf } = opened()!;

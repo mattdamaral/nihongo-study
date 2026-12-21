@@ -1,5 +1,6 @@
 // Conversation practice: answer a Japanese question by picking the reply that fits.
 import { TALK_TOPICS, type TalkTopic } from '../data/talk';
+import { standalonePicture } from '../art/kit';
 import { ruby, spokenSentence } from '../core/jp';
 import { answerTalk } from '../core/state';
 import { drawTalk, makeTalk, readyPatterns, type TalkQuestion } from '../core/talk';
@@ -39,14 +40,16 @@ const whole = (jp: string) =>
     .map((part) => `<span>${ruby(part.replaceAll(' ', ''), state.furigana)}</span>`)
     .join('');
 
-function card(t: TalkQuestion): Card {
+/** One question as a card. `again` makes another like it, for when it was missed. */
+export function talkQuestion(t: TalkQuestion, again: () => TalkQuestion | null, listen = false): Card {
   const { pattern, q, right, options } = t;
-  const { listen, includeNew } = setup;
+  const picture = t.picture ? `<div class="talk-picture">${standalonePicture(t.picture)}</div>` : '';
   return {
     head: (_, quiet) =>
-      listen && !quiet
+      picture +
+      (listen && !quiet
         ? `<h1 class="sr-only">Listen to the question</h1><div class="listen">${speakButton(asQuestion(q.jp), 'huge')}${speakButton(asQuestion(q.jp), 'slow', SLOW, 'Slow')}</div>`
-        : `<div class="ask-line"><h1 class="jp" lang="ja">${whole(q.jp)}？</h1>${speakButton(asQuestion(q.jp))}</div>`,
+        : `<div class="ask-line"><h1 class="jp" lang="ja">${whole(q.jp)}？</h1>${speakButton(asQuestion(q.jp))}</div>`),
     prompt: 'Pick the reply that fits',
     options: options.map((o) => whole(o.jp)),
     right: options.indexOf(right),
@@ -67,7 +70,7 @@ function card(t: TalkQuestion): Card {
     missedLine: `<span class="jp" lang="ja">${whole(q.jp)}？</span><span>${q.en}</span>`,
     record: (ok) => answerTalk(state, pattern.id, ok),
     // The same pattern with other words, so it's the question that has to be understood.
-    retry: () => card(makeTalk(state, pattern, includeNew)!),
+    retry: () => talkQuestion(again() ?? t, again, listen),
   };
 }
 
@@ -83,7 +86,7 @@ Object.assign(actions, {
     refresh();
   },
   startTalk: () =>
-    startRun(drawTalk(state, setup.topics, setup.includeNew, ROUND).map(card), {
+    startRun(drawTalk(state, setup.topics, setup.includeNew, ROUND).map((t) => talkQuestion(t, () => makeTalk(state, t.pattern, setup.includeNew), setup.listen)), {
       label: 'Conversation',
       back: 'practice',
       exits: [['Back to Practice', 'practice']],

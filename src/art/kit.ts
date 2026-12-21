@@ -89,6 +89,12 @@ export function again(s: Spot, word: string, [u, b, z]: Point, scale = 1, thick 
   return `<path d="${thickness(o, s.face, p, scale, thick)}" fill="${side}"/><use href="#${artId(word)}" transform="${onFace(s.face, p, scale)}"/>`;
 }
 
+/** A product on its own, drawn in full so it works anywhere. */
+export function standalonePicture(word: string): string {
+  const { w, h, body } = GOODS[word]!;
+  return `<svg class="picture" viewBox="${-w / 2 - 4} ${-h - 4} ${w + 8} ${h + 8}" aria-hidden="true">${body}</svg>`;
+}
+
 /** A product on its own, for the word panel. Uses the drawings in the open scene's <defs>. */
 export function goodPicture(word: string): string {
   const { w, h } = GOODS[word]!;
