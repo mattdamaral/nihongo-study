@@ -59,10 +59,16 @@ function scenePage(s: Scene): string {
   return `${title(place.name, `<span lang="ja">${plain(place.jp)}</span>`, `<button class="icon-btn" data-a="sceneUp" aria-label="Back">${icon('back')}</button>`)}
     <div class="scene-wrap"><div class="scene" id="scene" data-scene="${s.id}" data-a="scene" data-v=""><svg class="scene-art" aria-label="${s.name}">${svg}</svg>
       <div class="scene-names" aria-hidden="true">${s.shelves.map((x) => `<span data-name="${x.id}"><b lang="ja">${x.title}</b>${x.name}</span>`).join('')}</div>
-      <div class="scene-title"></div>${place.scenes.length > 1 ? turn(-1, 'Previous', 'back') + turn(1, 'Next', 'next') : ''}</div>
+      <div class="scene-title"></div>${place.scenes.length > 1 ? turn(-1, 'Previous', 'back') + dots(s) + turn(1, 'Next', 'next') : ''}</div>
       <section class="good-panel" aria-label="Word" tabindex="-1" inert></section></div>
     <div id="scene-more"></div>`;
 }
+
+/** One dot per room, to see where you are and jump to another. */
+const dots = (s: Scene) =>
+  `<div class="scene-dots">${placeOf(s)
+    .scenes.map((r) => `<button data-a="sceneJump" data-v="${r.id}" aria-label="${r.name}"${r === s ? ' aria-current="true"' : ''}><i></i></button>`)
+    .join('')}</div>`;
 
 // --- What's open ---
 
@@ -126,6 +132,8 @@ export const leaveScenes = () => void (trail = []);
 let lastCard = '';
 /** The arrow that was just used to change rooms: it keeps the focus. */
 let turned = '';
+/** The room a dot was used to go to: its dot keeps the focus. */
+let jumped = '';
 
 /** Call after a Scenes page is drawn. */
 export function startScene() {
@@ -133,7 +141,9 @@ export function startScene() {
   track();
   show(false);
   if (turned) document.querySelector<HTMLElement>(`.scene-turn[data-v="${turned}"]`)?.focus({ preventScroll: true });
+  if (jumped) document.querySelector<HTMLElement>(`.scene-dots [data-v="${jumped}"]`)?.focus({ preventScroll: true });
   turned = '';
+  jumped = '';
 }
 
 /** Moves the open scene to the current address. False if it isn't on screen yet. */
@@ -230,7 +240,9 @@ function place(o: Open, animate: boolean) {
 
   if (o.shelf) return;
   stage.querySelectorAll<HTMLElement>('[data-name]').forEach((el) => {
-    const [lx, ly] = shelves.get(el.dataset.name!)!.label;
+    const at = shelves.get(el.dataset.name!);
+    if (!at) return;
+    const [lx, ly] = at.label;
     Object.assign(el.style, { left: `${x + (lx - view[0]) * base}px`, top: `${y + (ly - view[1]) * base}px` });
   });
 }
@@ -300,6 +312,11 @@ Object.assign(actions, {
     turned = by;
     swap(`scenes/${beside(opened()!.scene, Number(by)).id}`);
   },
+  sceneJump: (id: string) => {
+    if (id === opened()?.scene.id) return;
+    jumped = id;
+    swap(`scenes/${id}`);
+  },
   sceneName: () => {
     const o = opened();
     if (!o?.shelf) return;
@@ -333,5 +350,6 @@ document.addEventListener('keydown', (e) => {
 });
 window.addEventListener('resize', () => {
   const o = opened();
-  if (o && document.querySelector('#scene')) place(o, false);
+  // Only once the open scene is on screen: during a change of room the old one still is.
+  if (o && document.querySelector<HTMLElement>('#scene')?.dataset.scene === o.scene.id) place(o, false);
 });

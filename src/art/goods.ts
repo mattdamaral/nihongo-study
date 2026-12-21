@@ -1,4 +1,6 @@
 // Flat art for everything you can tap. The scenes skew it onto furniture, and the word panel shows it as it is.
+import { BEACH } from './goods-beach';
+import { GYM } from './goods-gym';
 import { HOTEL } from './goods-hotel';
 import { SUSHI } from './goods-sushi';
 import { IVORY, GOLD, AMBER, ORANGE, BROWN, DARK, TEAL, DEEP, RED, GREEN, LEAF, WHITE, P, L, R, E, T, rect, bag, bun, crimp, good, type Good } from './shapes';
@@ -71,4 +73,4 @@ const STORE: Record<string, Good> = {
 };
 
 /** By word id. */
-export const GOODS: Record<string, Good> = { ...STORE, ...SUSHI, ...HOTEL };
+export const GOODS: Record<string, Good> = { ...STORE, ...SUSHI, ...HOTEL, ...GYM, ...BEACH };

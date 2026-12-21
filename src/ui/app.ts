@@ -105,6 +105,8 @@ const ICONS: Record<string, string> = {
   travel: '<path d="M6 4h12v12H6zM6 10h12M9 16l-3 4M15 16l3 4M9.5 13h.01M14.5 13h.01"/>',
   konbini: '<path d="M5 8h14l-1 13H6zM9 11V7a3 3 0 0 1 6 0v4"/>',
   hotel: '<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-8v6"/><circle cx="6.5" cy="11.5" r="1.8"/>',
+  gym: '<path d="M7 7v10M4 9v6M17 7v10M20 9v6M7 12h10"/>',
+  beach: '<path d="M12 10v10M4 10a8 6 0 0 1 16 0zM3 21c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>',
   airport: '<path d="M12 3c1 0 1.5 1 1.5 2.5V9l7.5 4.5v2L13.5 13v4.5l2.5 2V21l-4-1-4 1v-1.5l2.5-2V13L3 15.5v-2L10.5 9V5.5C10.5 4 11 3 12 3z"/>',
   supermarket: '<path d="M3 4h3l2.5 11h9.5l2-8H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
   eye: '<path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/>',

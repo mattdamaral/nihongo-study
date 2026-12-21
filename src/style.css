@@ -153,6 +153,8 @@ rt { font-size: 0.5em; color: var(--teal); font-weight: 500; }
 .scene-art .shelf { outline: none; }
 .scene:not(.is-zoomed) .shelf { cursor: pointer; }
 .scene-art .glass { pointer-events: none; }
+/* Closed sections let taps through to the open one. */
+.is-zoomed .shelf:not(.is-open) { pointer-events: none; }
 .scene:not(.is-zoomed) .shelf:is(:hover, :focus-visible) { filter: brightness(1.15); }
 .good { outline: none; }
 .halo { visibility: hidden; fill: var(--ivory); stroke: var(--ivory); stroke-width: 8; stroke-linejoin: round; }
@@ -170,7 +172,12 @@ rt { font-size: 0.5em; color: var(--teal); font-weight: 500; }
 .scene-turn { position: absolute; bottom: 12px; width: 48px; height: 48px; border: 1px solid var(--teal); background: #061826dd; color: var(--ivory); }
 .scene-turn[data-v='-1'] { left: 12px; }
 .scene-turn[data-v='1'] { right: 12px; }
-.is-zoomed .scene-turn { display: none; }
+.is-zoomed :is(.scene-turn, .scene-dots) { display: none; }
+.scene-dots { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; }
+.scene-dots button { display: grid; place-items: center; width: 26px; height: 48px; padding: 0; border: 0; background: none; }
+.scene-dots i { width: 10px; height: 10px; border-radius: 50%; background: #1c4a5c; box-shadow: 0 0 0 1px var(--teal); }
+.scene-dots [aria-current] i { background: var(--ivory); box-shadow: none; }
+.scene-dots button:focus-visible { outline: 2px solid var(--teal); outline-offset: -6px; border-radius: 8px; }
 .scene-names { display: none; }
 .has-names .scene-names { display: block; }
 .scene-names span { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; padding: 2px 8px; border: 1px solid var(--teal); border-radius: 9px; background: #061826e6; font-size: 0.68rem; line-height: 1.25; white-space: nowrap; pointer-events: none; }

@@ -44,7 +44,9 @@ export function draw(id: string) {
     const shelf = scene.shelves.find((x) => x.words.includes(word))!;
     const { o, side } = GOODS[word]!;
     const face = flat ? 'z' : s.face;
+    // Back to front: along an x face, the first copy is the nearest one.
     const places = Array.from({ length: count }, (_, i) => u + (i - (count - 1) / 2) * gap);
+    if (s.face === 'x' && !flat) places.reverse();
     const spots = places.map((at) => inSpot(s, at, b, z + (flat ? thick : 0)));
     const things = spots.map((p) => ({ m: onFace(face, p, scale), sides: thickness(o, face, p, scale, thick) }));
     const solid = make ? places.map(make) : things.map(({ m, sides }) => `<path d="${sides}" fill="${side}"/><use href="#${artId(word)}" transform="${m}"/>`);
@@ -78,6 +80,13 @@ export function draw(id: string) {
   }
 
   return { put, shelf, finish };
+}
+
+/** One more copy of a product drawn elsewhere in the same scene, as decoration: tapping it opens nothing. */
+export function again(s: Spot, word: string, [u, b, z]: Point, scale = 1, thick = 0.16): string {
+  const { o, side } = GOODS[word]!;
+  const p = inSpot(s, u, b, z);
+  return `<path d="${thickness(o, s.face, p, scale, thick)}" fill="${side}"/><use href="#${artId(word)}" transform="${onFace(s.face, p, scale)}"/>`;
 }
 
 /** A product on its own, for the word panel. Uses the drawings in the open scene's <defs>. */
