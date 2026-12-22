@@ -3,6 +3,7 @@ import { IS_DEV, OTHER_VERSION_URL } from './core/build';
 import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { grammar } from './ui/grammar';
+import { kana } from './ui/kana';
 import { afterRunDraw, endRun, hasRun, runView } from './ui/run';
 import { leaveScenes, scenes, startScene, updateScene } from './ui/scenes';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
@@ -23,9 +24,9 @@ const NAV: [string, string][] = [
   ['stats', 'Statistics'],
   ['settings', 'Settings'],
 ];
-const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, scenes, practice, reading, library, stats, settings };
+const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, kana, scenes, practice, reading, library, stats, settings };
 /** The tab to light up for screens that don't have their own. */
-const TAB_OF: Record<string, string> = { deck: 'learn', grammar: 'learn', voice: 'settings' };
+const TAB_OF: Record<string, string> = { deck: 'learn', grammar: 'learn', kana: 'learn', voice: 'settings' };
 const inQuiz = () => hasSession() || hasRun();
 
 if (IS_DEV) {

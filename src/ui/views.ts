@@ -87,9 +87,9 @@ export function home(): string {
 
 // --- Learn: every deck is open, in any order ---
 
-/** The two halves of Learn. */
-export const learnTabs = (current: 'learn' | 'grammar') =>
-  `<nav class="tabs" aria-label="Learn">${[['learn', 'Vocabulary'], ['grammar', 'Grammar']].map(([id, name]) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id!)}${name}</a>`).join('')}</nav>`;
+/** The parts of Learn. */
+export const learnTabs = (current: 'learn' | 'grammar' | 'kana') =>
+  `<nav class="tabs" aria-label="Learn">${[['learn', 'Vocabulary'], ['grammar', 'Grammar'], ['kana', 'Kana']].map(([id, name]) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ''}>${icon(id!)}${name}</a>`).join('')}</nav>`;
 
 export const learn = () =>
   `${learnTabs('learn')}${title('Vocabulary', 'Every category is open. Start anywhere, skip anything.')}

@@ -1,0 +1,66 @@
+// Kana quiz: which letters to ask, how, and which wrong answers to offer.
+import { ALL_KANA, inScript, LOOKALIKES, romajiOf, ROW_OF, ROWS, vowelOf, type KanaGroup, type Script } from '../data/kana';
+import { shuffle } from './quiz';
+import type { State } from './state';
+
+/** read: kana → romaji. write: romaji → kana. listen: sound → kana. match: the other script. */
+export type KanaMode = 'read' | 'write' | 'listen' | 'match';
+
+export interface KanaQuestion {
+  /** The letter, in hiragana. */
+  h: string;
+  script: Script;
+  mode: KanaMode;
+  /** What's shown for each option: romaji for read, kana otherwise. */
+  options: string[];
+  right: number;
+  /** The hiragana behind each option, to explain a wrong pick. */
+  letters: string[];
+}
+
+const WRONG = 3;
+const other = (s: Script): Script => (s === 'hiragana' ? 'katakana' : 'hiragana');
+const isCombo = (h: string) => [...h].length > 1;
+const LOOK = new Map<string, Set<string>>();
+for (const set of LOOKALIKES) for (const k of set) LOOK.set(k, new Set([...(LOOK.get(k) ?? []), ...set.filter((x) => x !== k)]));
+
+/** The letters in some groups, in chart order. */
+export const lettersIn = (groups: ReadonlySet<KanaGroup>) => ROWS.filter((r) => groups.has(r.group)).flatMap((r) => r.kana.filter(Boolean));
+
+/** Three wrong letters for `h`, shown in `script`: lookalikes first, then the same row or column. Never one that sounds the same. */
+export function wrongFor(h: string, script: Script, rng = Math.random): string[] {
+  const shown = inScript(h, script);
+  const score = (x: string) =>
+    (LOOK.get(shown)?.has(inScript(x, script)) ? 3 : 0) + (ROW_OF.get(x) === ROW_OF.get(h) ? 1.5 : 0) + (vowelOf(x) === vowelOf(h) ? 1 : 0) + rng() * 1.2;
+  return ALL_KANA.filter((x) => x !== h && isCombo(x) === isCombo(h) && romajiOf(x) !== romajiOf(h))
+    .map((x) => ({ x, s: score(x) }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, WRONG)
+    .map((y) => y.x);
+}
+
+export function makeKana(h: string, script: Script, mode: KanaMode, rng = Math.random): KanaQuestion {
+  const optionScript = mode === 'match' ? other(script) : script;
+  const letters = shuffle([h, ...wrongFor(h, optionScript, rng)], rng);
+  return {
+    h,
+    script,
+    mode,
+    letters,
+    options: letters.map((x) => (mode === 'read' ? romajiOf(x) : inScript(x, optionScript))),
+    right: letters.indexOf(h),
+  };
+}
+
+/** The key a letter's last answer is saved under: each script separately. */
+export const kanaKey = (h: string, script: Script) => inScript(h, script);
+
+/** `n` questions from `letters`, with missed ones coming up most and ones already right least. */
+export function drawKana(s: State, letters: string[], scripts: Script[], modes: KanaMode[], n: number, rng = Math.random): KanaQuestion[] {
+  const weight = (key: string) => ({ false: 4, undefined: 2, true: 1 })[String(s.kana[key]) as 'true' | 'false' | 'undefined'];
+  const items = letters.flatMap((h) => scripts.map((script) => ({ h, script, key: rng() ** (1 / weight(kanaKey(h, script))) })));
+  const picked = items.sort((a, b) => b.key - a.key).slice(0, n);
+  // Small sets come round again to fill the round.
+  while (picked.length < n && items.length) picked.push(items[Math.floor(rng() * items.length)]!);
+  return shuffle(picked, rng).map(({ h, script }, i) => makeKana(h, script, modes[(i + Math.floor(rng() * modes.length)) % modes.length]!, rng));
+}

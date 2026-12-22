@@ -1,5 +1,6 @@
 // Everything the app remembers. Saved to localStorage; no account, no server.
 import { TOPIC_BY_ID } from '../data/grammar';
+import { ALL_KANA, toKatakana } from '../data/kana';
 import { SCENE_PATTERN_IDS } from '../data/scene-talk';
 import { PATTERN_IDS } from '../data/talk';
 import { WORD_BY_ID, type Word } from '../data/words';
@@ -26,6 +27,8 @@ export interface State {
   grammar: Record<string, Record<string, boolean>>;
   /** Conversation pattern → whether the last answer was right. */
   talk: Record<string, boolean>;
+  /** Kana letter (hiragana and katakana apart) → whether the last answer was right. */
+  kana: Record<string, boolean>;
   /** Local day → answers given that day. */
   days: Record<string, number>;
   xp: number;
@@ -56,6 +59,7 @@ export const defaultState = (): State => ({
   saved: [],
   grammar: {},
   talk: {},
+  kana: {},
   days: {},
   xp: 0,
   goal: 20,
@@ -91,6 +95,9 @@ export function parseState(raw: unknown): State | null {
   }
   for (const [id, right] of Object.entries(isObj(raw.talk) ? raw.talk : {})) {
     if ((PATTERN_IDS.has(id) || SCENE_PATTERN_IDS.has(id)) && typeof right === 'boolean') s.talk[id] = right;
+  }
+  for (const [k, right] of Object.entries(isObj(raw.kana) ? raw.kana : {})) {
+    if (KANA_KEYS.has(k) && typeof right === 'boolean') s.kana[k] = right;
   }
   for (const [day, n] of Object.entries(isObj(raw.days) ? raw.days : {})) {
     if (/^\d{4}-\d\d-\d\d$/.test(day) && count(n)) s.days[day] = count(n);
@@ -203,6 +210,13 @@ function countAnswer(s: State, right: boolean, now: number) {
 
 export function answerGrammar(s: State, topic: string, sentence: string, right: boolean, now = Date.now()) {
   (s.grammar[topic] ??= {})[sentence] = right;
+  countAnswer(s, right, now);
+}
+
+const KANA_KEYS = new Set(ALL_KANA.flatMap((h) => [h, toKatakana(h)]));
+
+export function answerKana(s: State, key: string, right: boolean, now = Date.now()) {
+  s.kana[key] = right;
   countAnswer(s, right, now);
 }
 

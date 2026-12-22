@@ -81,6 +81,7 @@ const ICONS: Record<string, string> = {
   home: '<path d="M3 11 12 4l9 7M6 9v11h12V9M10 20v-6h4v6"/>',
   learn: '<path d="M4 5h12v15H4zM8 5V3h12v14h-4"/>',
   grammar: '<path d="M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z"/>',
+  kana: '<path d="M5 7h10M10 4c0 6 0 11-2 15M17 10c-6-1-11 3-10 7 1 3 9 2 11-3s-2-6-5-5"/>',
   scenes: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/>',
   practice: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   talk: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
