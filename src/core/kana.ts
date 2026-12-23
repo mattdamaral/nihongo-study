@@ -1,5 +1,5 @@
 // Kana quiz: which letters to ask, how, and which wrong answers to offer.
-import { ALL_KANA, inScript, LOOKALIKES, romajiOf, ROW_OF, ROWS, vowelOf, type KanaGroup, type Script } from '../data/kana';
+import { ALL_KANA, inScript, KANA_CHARS, LOOKALIKES, romajiOf, ROW_OF, ROWS, vowelOf, type KanaGroup, type Script } from '../data/kana';
 import { shuffle } from './quiz';
 import type { State } from './state';
 
@@ -59,9 +59,9 @@ export function makeKana(h: string, script: Script, mode: KanaMode, rng = Math.r
 export const kanaKey = (h: string, script: Script) => inScript(h, script);
 
 /** `n` letters from `letters` in the scripts given, with missed ones coming up most and ones already right least. */
-function pickKana(s: State, letters: string[], scripts: Script[], n: number, rng: () => number): { h: string; script: Script }[] {
+function pickKana(s: State, letters: string[], scripts: Script[], n: number, rng: () => number, keep = (_h: string, _s: Script) => true): { h: string; script: Script }[] {
   const weight = (key: string) => ({ false: 4, undefined: 2, true: 1 })[String(s.kana[key]) as 'true' | 'false' | 'undefined'];
-  const items = letters.flatMap((h) => scripts.map((script) => ({ h, script, key: rng() ** (1 / weight(kanaKey(h, script))) })));
+  const items = letters.flatMap((h) => scripts.filter((script) => keep(h, script)).map((script) => ({ h, script, key: rng() ** (1 / weight(kanaKey(h, script))) })));
   const picked = items.sort((a, b) => b.key - a.key).slice(0, n);
   // Small sets come round again to fill the round.
   while (picked.length < n && items.length) picked.push(items[Math.floor(rng() * items.length)]!);
@@ -80,6 +80,22 @@ export interface KanaWriteCard {
   guide: boolean;
 }
 
-/** `n` letters to write, picked the same way as the quiz, so missed ones come up most. */
-export const drawKanaWriting = (s: State, letters: string[], scripts: Script[], n: number, guide: boolean, rng = Math.random): KanaWriteCard[] =>
-  pickKana(s, letters, scripts, n, rng).map(({ h, script }) => ({ h, script, guide }));
+/** Kana characters written in full on their practice pad, or written in a test before. */
+export const learnedKana = (s: State) => new Set([...KANA_CHARS].filter((c) => s.kanjiPractice[c] || s.kanji[c] !== undefined));
+
+/** A letter counts as practised when its main character is: きゃ goes with き, as ゃ is just a small や. */
+export const isPractised = (known: ReadonlySet<string>, h: string, script: Script) => known.has([...inScript(h, script)][0]!);
+
+/** How many letters there are to write: all of them, or the practised ones. */
+export const writableCount = (s: State, letters: string[], scripts: Script[], practisedOnly: boolean) => {
+  const known = learnedKana(s);
+  return letters.flatMap((h) => scripts.filter((script) => !practisedOnly || isPractised(known, h, script))).length;
+};
+
+/** Up to `n` letters to write, picked the same way as the quiz, so missed ones come up most. Only practised ones if asked. */
+export function drawKanaWriting(s: State, letters: string[], scripts: Script[], n: number, guide: boolean, rng = Math.random, practisedOnly = false): KanaWriteCard[] {
+  const known = learnedKana(s);
+  // No repeats: a round is at most every letter once.
+  const most = writableCount(s, letters, scripts, practisedOnly);
+  return pickKana(s, letters, scripts, Math.min(n, most), rng, (h, script) => !practisedOnly || isPractised(known, h, script)).map(({ h, script }) => ({ h, script, guide }));
+}

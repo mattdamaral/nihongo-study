@@ -5,7 +5,7 @@ import { ALL_KANJI, drawWriting, drillFor, hasKanji, isKanji, KANJI_BY_DECK, lea
 import { ruby, spokenToken, wordKana } from '../core/jp';
 import { shuffle } from '../core/quiz';
 import { kanaKey, type KanaWriteCard } from '../core/kana';
-import { answerKana, answerKanji, isLearned, practiseKanji } from '../core/state';
+import { answerKanaWriting, answerKanji, isLearned, practiseKanji } from '../core/state';
 import { inScript, KANA_CHARS, nameOf, romajiOf, toHiragana, toKatakana } from '../data/kana';
 import { judgeStroke, pathPoints, type Pt } from '../core/strokes';
 import { DECKS, WORDS, type DeckId } from '../data/words';
@@ -259,10 +259,8 @@ function practiceStroke(pts: Pt[], path: SVGPathElement) {
   if (p.ink.length < model.length) return redrawPractice();
   // The whole kanji: show it in teal, then a clean pad for another go.
   p.times++;
-  if (isKanji(p.c)) {
-    practiseKanji(state, p.c);
-    save();
-  }
+  practiseKanji(state, p.c);
+  save();
   p.busy = true;
   document.querySelector('.practice-pad')!.classList.add('is-complete');
   document.querySelector('.practice-pad .pad-hint')!.innerHTML = '';
@@ -453,7 +451,7 @@ function grade(skipped: boolean) {
     Object.assign(r, { done: true, right, busy: false, answeredAt: Date.now() });
     return refresh();
   }
-  if (isKanaCard(card)) answerKana(state, kanaKey(card.h, card.script), right);
+  if (isKanaCard(card)) answerKanaWriting(state, kanaKey(card.h, card.script), right);
   else {
     const chars = [...card.word.id];
     answerKanji(state, card.write.map((i, k): [string, boolean] => [chars[i]!, !skipped && !r.helped[k]]));

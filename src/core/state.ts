@@ -1,6 +1,6 @@
 // Everything the app remembers. Saved to localStorage; no account, no server.
 import { TOPIC_BY_ID } from '../data/grammar';
-import { ALL_KANA, toKatakana } from '../data/kana';
+import { ALL_KANA, KANA_CHARS, toKatakana } from '../data/kana';
 import { SCENE_PATTERN_IDS } from '../data/scene-talk';
 import { PATTERN_IDS } from '../data/talk';
 import { WORD_BY_ID, type Word } from '../data/words';
@@ -29,9 +29,9 @@ export interface State {
   talk: Record<string, boolean>;
   /** Kana letter (hiragana and katakana apart) → whether the last answer was right. */
   kana: Record<string, boolean>;
-  /** Kanji → whether it was last written right, without hints. */
+  /** Handwriting: kanji or kana character → whether it was last written right, without hints. */
   kanji: Record<string, boolean>;
-  /** Kanji → times written in full on its practice pad. */
+  /** Handwriting: kanji or kana character → times written in full on its practice pad. */
   kanjiPractice: Record<string, number>;
   /** Local day → answers given that day. */
   days: Record<string, number>;
@@ -106,10 +106,10 @@ export function parseState(raw: unknown): State | null {
     if (KANA_KEYS.has(k) && typeof right === 'boolean') s.kana[k] = right;
   }
   for (const [k, right] of Object.entries(isObj(raw.kanji) ? raw.kanji : {})) {
-    if (/^\p{Script=Han}$/u.test(k) && typeof right === 'boolean') s.kanji[k] = right;
+    if (writable(k) && typeof right === 'boolean') s.kanji[k] = right;
   }
   for (const [k, n] of Object.entries(isObj(raw.kanjiPractice) ? raw.kanjiPractice : {})) {
-    if (/^\p{Script=Han}$/u.test(k) && Number.isInteger(n) && (n as number) > 0) s.kanjiPractice[k] = n as number;
+    if (writable(k) && Number.isInteger(n) && (n as number) > 0) s.kanjiPractice[k] = n as number;
   }
   for (const [day, n] of Object.entries(isObj(raw.days) ? raw.days : {})) {
     if (/^\d{4}-\d\d-\d\d$/.test(day) && count(n)) s.days[day] = count(n);
@@ -225,6 +225,8 @@ export function answerGrammar(s: State, topic: string, sentence: string, right: 
   countAnswer(s, right, now);
 }
 
+/** A character that can be written by hand on a pad: a kanji or a kana letter. */
+const writable = (k: string) => /^\p{Script=Han}$/u.test(k) || KANA_CHARS.has(k);
 const KANA_KEYS = new Set(ALL_KANA.flatMap((h) => [h, toKatakana(h)]));
 
 export function answerKana(s: State, key: string, right: boolean, now = Date.now()) {
@@ -232,7 +234,13 @@ export function answerKana(s: State, key: string, right: boolean, now = Date.now
   countAnswer(s, right, now);
 }
 
-/** A kanji written in full on its practice pad. Not scored, so not an answer. */
+/** A kana letter written by hand: the letter's result, as in the quiz, and each character's handwriting result. One answer. */
+export function answerKanaWriting(s: State, key: string, right: boolean, now = Date.now()) {
+  for (const c of key) s.kanji[c] = right;
+  answerKana(s, key, right, now);
+}
+
+/** A kanji or kana written in full on its practice pad. Not scored, so not an answer. */
 export function practiseKanji(s: State, kanji: string) {
   s.kanjiPractice[kanji] = (s.kanjiPractice[kanji] ?? 0) + 1;
 }

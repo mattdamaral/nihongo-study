@@ -1,7 +1,7 @@
 // The Kana page in Learn: charts of hiragana and katakana, a quiz on the letters picked, and writing them by hand.
 // Each letter's stroke page, practice pad and the writing session are shared with Kanji (see kanji.ts).
 import { GROUPS, inScript, KANA_CHARS, romajiOf, ROWS, type KanaGroup, type Script } from '../data/kana';
-import { drawKana, drawKanaWriting, kanaKey, lettersIn, makeKana, type KanaMode, type KanaQuestion } from '../core/kana';
+import { drawKana, drawKanaWriting, kanaKey, lettersIn, makeKana, writableCount, type KanaMode, type KanaQuestion } from '../core/kana';
 import { answerKana } from '../core/state';
 import { actions, icon, plural, refresh, state } from './app';
 import { startRun, type Card } from './run';
@@ -24,7 +24,9 @@ const MODES: [KanaMode, string, string][] = [
 /** Not saved: starts on the basics every visit. No modes picked means all of them. */
 const setup = { scripts: new Set<Script>(['hiragana']), groups: new Set<KanaGroup>(['basic']), modes: new Set<KanaMode>(), size: 10 };
 /** Writing by hand: on the same letters as the quiz. Not saved either. */
-const writing = { guide: true, size: 5 };
+const writing = { all: false, guide: true, size: 5 };
+/** Letters to write with the choices made, and how many a round would have. */
+const writePool = (all = writing.all) => writableCount(state, lettersIn(setup.groups), [...setup.scripts], !all);
 /** Which chart is shown. */
 let chart: Script = 'hiragana';
 
@@ -51,9 +53,11 @@ export function kana(arg = ''): string {
     <button class="btn gold wide" data-a="startKana">Start ${plural(setup.size, 'question')} ${icon('next')}</button>
     <p class="muted">${plural(n, 'letter')} picked. The ones you miss come up more often.</p>
     <section class="card"><h3>Write by hand</h3><p class="muted">See the romaji, draw the letter stroke by stroke. Uses the letters picked above.</p>
+      <div class="opts">${toggle('kanaWriteFrom', 'learned', !writing.all, 'Practised letters', plural(writePool(false), 'letter'))}${toggle('kanaWriteFrom', 'all', writing.all, 'All letters', plural(writePool(true), 'letter'))}</div>
       <div class="opts">${toggle('kanaWriteGuide', '1', writing.guide, 'Trace', 'Write over a faint letter')}${toggle('kanaWriteGuide', '0', !writing.guide, 'From memory', 'A hint after two misses')}</div>
       <div class="opts">${[5, 10, 20].map((x) => toggle('kanaWriteSize', x, writing.size === x, String(x))).join('')}</div>
-      <button class="btn gold wide" data-a="startKanaWrite">Write ${plural(writing.size, 'letter')} ${icon('next')}</button></section>
+      <button class="btn gold wide" data-a="startKanaWrite" ${writePool() ? '' : 'disabled'}>Write ${writePool() ? plural(Math.min(writing.size, writePool()), 'letter') : 'letters'} ${icon('next')}</button>
+      ${writePool() ? '' : '<p class="muted">None of these letters are practised yet. Tap one in the chart below and write it on its practice pad, or pick All letters.</p>'}</section>
     <section class="kana-chart"><p class="muted">Tap a letter to see how it’s written and hear it.</p><div class="tabs" role="tablist">${SCRIPTS.map(
       ([id, name]) => `<button role="tab" data-a="kanaChart" data-v="${id}" aria-selected="${chart === id}">${name}</button>`,
     ).join('')}</div>
@@ -135,6 +139,10 @@ Object.assign(actions, {
     else flip(setup.modes, v as KanaMode);
     refresh();
   },
+  kanaWriteFrom: (v: string) => {
+    writing.all = v === 'all';
+    refresh();
+  },
   kanaWriteGuide: (v: string) => {
     writing.guide = v === '1';
     refresh();
@@ -144,7 +152,11 @@ Object.assign(actions, {
     refresh();
   },
   startKanaWrite: () =>
-    void startWriting(drawKanaWriting(state, lettersIn(setup.groups), [...setup.scripts], writing.size, writing.guide), 'Write kana', 'kana'),
+    void startWriting(
+      drawKanaWriting(state, lettersIn(setup.groups), [...setup.scripts], Math.min(writing.size, writePool()), writing.guide, Math.random, !writing.all),
+      'Write kana',
+      'kana',
+    ),
   kanaSize: (v: string) => {
     setup.size = Number(v);
     refresh();

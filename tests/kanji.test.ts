@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import STROKES from '../src/data/strokes.json';
 import { ALL_KANJI, drawWriting, drillFor, isKanji, KANJI_BY_DECK, learnedKanji, wordsWith } from '../src/core/kanji';
 import { judgeStroke, lengthOf, pathPoints, resample, type Pt } from '../src/core/strokes';
-import { answerKanji, defaultState, parseState, practiseKanji } from '../src/core/state';
+import { answerKanaWriting, answerKanji, defaultState, parseState, practiseKanji } from '../src/core/state';
 import { WORDS } from '../src/data/words';
 import { KANA_CHARS, nameOf, toHiragana } from '../src/data/kana';
-import { drawKanaWriting, kanaKey } from '../src/core/kana';
+import { drawKanaWriting, kanaKey, learnedKana, writableCount } from '../src/core/kana';
 
 const KANA = [...KANA_CHARS];
 /** Both kinds of character the pad judges. */
@@ -159,7 +159,8 @@ describe('kana writing', () => {
   it('picks letters to write in the scripts asked for, missed ones most', () => {
     const s = defaultState();
     const cards = drawKanaWriting(s, ['か', 'きゃ'], ['katakana'], 4, false);
-    expect(cards).toHaveLength(4);
+    // Two letters, so two cards: no repeats.
+    expect(cards.map((c) => c.h).sort()).toEqual(['か', 'きゃ']);
     expect(cards.every((c) => c.script === 'katakana' && !c.guide && ['か', 'きゃ'].includes(c.h))).toBe(true);
     s.kana[kanaKey('か', 'hiragana')] = false;
     s.kana[kanaKey('さ', 'hiragana')] = true;
@@ -168,5 +169,32 @@ describe('kana writing', () => {
     let ka = 0;
     for (let i = 0; i < 400; i++) if (drawKanaWriting(s, ['か', 'さ'], ['hiragana'], 1, true, rng)[0]!.h === 'か') ka++;
     expect(ka / 400).toBeGreaterThan(0.7);
+  });
+  it('writes only practised letters by default; a combination goes with its main letter', () => {
+    const s = defaultState();
+    const letters = ['か', 'き', 'きゃ'];
+    const both = ['hiragana', 'katakana'] as const;
+    expect(writableCount(s, letters, [...both], true)).toBe(0);
+    expect(drawKanaWriting(s, letters, [...both], 5, true, Math.random, true)).toEqual([]);
+    expect(writableCount(s, letters, [...both], false)).toBe(6);
+    practiseKanji(s, 'か');
+    const once = drawKanaWriting(s, letters, [...both], 5, true, Math.random, true);
+    expect(once.map((c) => c.h + c.script)).toEqual(['かhiragana']);
+    practiseKanji(s, 'キ');
+    expect(writableCount(s, letters, [...both], true)).toBe(3);
+    expect(new Set(drawKanaWriting(s, letters, [...both], 9, true, Math.random, true).map((c) => c.h + c.script))).toEqual(new Set(['かhiragana', 'きkatakana', 'きゃkatakana']));
+  });
+  it('counts a letter written in a test as practised, and keeps kana in saves', () => {
+    const s = defaultState();
+    answerKanaWriting(s, kanaKey('きゃ', 'katakana'), false);
+    expect([s.kana['キャ'], s.kanji['キ'], s.kanji['ャ']]).toEqual([false, false, false]);
+    expect([...learnedKana(s)].sort()).toEqual(['キ', 'ャ'].sort());
+    practiseKanji(s, 'あ');
+    const raw = JSON.parse(JSON.stringify(s));
+    Object.assign(raw.kanji, { かき: true, a: true });
+    Object.assign(raw.kanjiPractice, { ア: 0, b: 2 });
+    const back = parseState(raw)!;
+    expect(back.kanji).toEqual({ キ: false, ャ: false });
+    expect(back.kanjiPractice).toEqual({ あ: 1 });
   });
 });
