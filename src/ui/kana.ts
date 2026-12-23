@@ -1,12 +1,14 @@
-// The Kana page in Learn: charts of hiragana and katakana, and a quiz on the letters picked.
-import { GROUPS, inScript, romajiOf, ROWS, type KanaGroup, type Script } from '../data/kana';
-import { drawKana, kanaKey, lettersIn, makeKana, type KanaMode, type KanaQuestion } from '../core/kana';
+// The Kana page in Learn: charts of hiragana and katakana, a quiz on the letters picked, and writing them by hand.
+// Each letter's stroke page, practice pad and the writing session are shared with Kanji (see kanji.ts).
+import { GROUPS, inScript, KANA_CHARS, romajiOf, ROWS, type KanaGroup, type Script } from '../data/kana';
+import { drawKana, drawKanaWriting, kanaKey, lettersIn, makeKana, type KanaMode, type KanaQuestion } from '../core/kana';
 import { answerKana } from '../core/state';
 import { actions, icon, plural, refresh, state } from './app';
 import { startRun, type Card } from './run';
 import { SLOW, speakButton } from './speaker';
 import { canSpeak } from './speech';
 import { learnTabs, title, toggle } from './views';
+import { startWriting, strokePage } from './kanji';
 
 const SCRIPTS: [Script, string, string][] = [
   ['hiragana', 'Hiragana', 'あ い う'],
@@ -21,6 +23,8 @@ const MODES: [KanaMode, string, string][] = [
 
 /** Not saved: starts on the basics every visit. No modes picked means all of them. */
 const setup = { scripts: new Set<Script>(['hiragana']), groups: new Set<KanaGroup>(['basic']), modes: new Set<KanaMode>(), size: 10 };
+/** Writing by hand: on the same letters as the quiz. Not saved either. */
+const writing = { guide: true, size: 5 };
 /** Which chart is shown. */
 let chart: Script = 'hiragana';
 
@@ -30,10 +34,12 @@ const modesOn = (): KanaMode[] => {
   return picked.length ? picked : all;
 };
 
-export function kana(): string {
+export function kana(arg = ''): string {
+  const k = decodeURIComponent(arg);
+  if (KANA_CHARS.has(k)) return strokePage(k);
   const letters = lettersIn(setup.groups);
   const n = letters.length * setup.scripts.size;
-  return `${learnTabs('kana')}${title('Kana', 'The two Japanese alphabets. Tap a letter to hear it, or quiz yourself.')}
+  return `${learnTabs('kana')}${title('Kana', 'The two Japanese alphabets. Tap a letter to see how it’s written, quiz yourself, or write by hand.')}
     <section class="card"><h3>Which</h3>
       <div class="opts">${SCRIPTS.map(([id, name, sub]) => toggle('kanaScript', id, setup.scripts.has(id), name, sub)).join('')}</div>
       <div class="opts">${GROUPS.map(([id, name, sub]) => toggle('kanaGroup', id, setup.groups.has(id), name, sub)).join('')}</div></section>
@@ -44,21 +50,31 @@ export function kana(): string {
       <div class="opts">${[10, 20, 40].map((x) => toggle('kanaSize', x, setup.size === x, String(x))).join('')}</div></section>
     <button class="btn gold wide" data-a="startKana">Start ${plural(setup.size, 'question')} ${icon('next')}</button>
     <p class="muted">${plural(n, 'letter')} picked. The ones you miss come up more often.</p>
-    <section class="kana-chart"><div class="tabs" role="tablist">${SCRIPTS.map(
+    <section class="card"><h3>Write by hand</h3><p class="muted">See the romaji, draw the letter stroke by stroke. Uses the letters picked above.</p>
+      <div class="opts">${toggle('kanaWriteGuide', '1', writing.guide, 'Trace', 'Write over a faint letter')}${toggle('kanaWriteGuide', '0', !writing.guide, 'From memory', 'A hint after two misses')}</div>
+      <div class="opts">${[5, 10, 20].map((x) => toggle('kanaWriteSize', x, writing.size === x, String(x))).join('')}</div>
+      <button class="btn gold wide" data-a="startKanaWrite">Write ${plural(writing.size, 'letter')} ${icon('next')}</button></section>
+    <section class="kana-chart"><p class="muted">Tap a letter to see how it’s written and hear it.</p><div class="tabs" role="tablist">${SCRIPTS.map(
       ([id, name]) => `<button role="tab" data-a="kanaChart" data-v="${id}" aria-selected="${chart === id}">${name}</button>`,
     ).join('')}</div>
       ${GROUPS.map(([g, name]) => `<h3>${name}</h3><div class="kana-grid ${g}">${ROWS.filter((r) => r.group === g)
         .flatMap((r) => r.kana.map(cell))
-        .join('')}</div>`).join('')}</section>`;
+        .join('')}</div>${g === 'combo' ? smallLetters() : ''}`).join('')}
+      <p class="muted credit">Stroke order from <a href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a> by Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.</p></section>`;
 }
 
-/** One letter of the chart, marked by how the last answer went. */
+/** Combinations are a letter and a small ゃ ゅ ょ, which have their own stroke pages. */
+const smallLetters = () =>
+  `<p class="muted kana-small">Written with a small ${['ゃ', 'ゅ', 'ょ'].map((s) => `<a href="#/kana/${encodeURIComponent(inScript(s, chart))}" lang="ja">${inScript(s, chart)}</a>`).join(' ')}</p>`;
+
+/** One letter of the chart, marked by how the last answer went. Single letters open their stroke page. */
 function cell(h: string): string {
   if (!h) return '<span class="kana-cell empty"></span>';
   const k = inScript(h, chart);
   const last = state.kana[kanaKey(h, chart)];
   const mark = last === undefined ? '' : last ? ' right' : ' missed';
   const inner = `<b lang="ja">${k}</b><small>${romajiOf(h)}</small>`;
+  if (KANA_CHARS.has(k)) return `<a class="kana-cell${mark}" href="#/kana/${encodeURIComponent(k)}" aria-label="${k}, ${romajiOf(h)}">${inner}</a>`;
   return canSpeak
     ? `<button class="kana-cell${mark}" data-a="speak" data-v="${k}" aria-label="${k}, ${romajiOf(h)}">${inner}</button>`
     : `<span class="kana-cell${mark}">${inner}</span>`;
@@ -119,6 +135,16 @@ Object.assign(actions, {
     else flip(setup.modes, v as KanaMode);
     refresh();
   },
+  kanaWriteGuide: (v: string) => {
+    writing.guide = v === '1';
+    refresh();
+  },
+  kanaWriteSize: (v: string) => {
+    writing.size = Number(v);
+    refresh();
+  },
+  startKanaWrite: () =>
+    void startWriting(drawKanaWriting(state, lettersIn(setup.groups), [...setup.scripts], writing.size, writing.guide), 'Write kana', 'kana'),
   kanaSize: (v: string) => {
     setup.size = Number(v);
     refresh();

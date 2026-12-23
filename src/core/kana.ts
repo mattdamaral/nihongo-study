@@ -55,12 +55,28 @@ export function makeKana(h: string, script: Script, mode: KanaMode, rng = Math.r
 /** The key a letter's last answer is saved under: each script separately. */
 export const kanaKey = (h: string, script: Script) => inScript(h, script);
 
-/** `n` questions from `letters`, with missed ones coming up most and ones already right least. */
-export function drawKana(s: State, letters: string[], scripts: Script[], modes: KanaMode[], n: number, rng = Math.random): KanaQuestion[] {
+/** `n` letters from `letters` in the scripts given, with missed ones coming up most and ones already right least. */
+function pickKana(s: State, letters: string[], scripts: Script[], n: number, rng: () => number): { h: string; script: Script }[] {
   const weight = (key: string) => ({ false: 4, undefined: 2, true: 1 })[String(s.kana[key]) as 'true' | 'false' | 'undefined'];
   const items = letters.flatMap((h) => scripts.map((script) => ({ h, script, key: rng() ** (1 / weight(kanaKey(h, script))) })));
   const picked = items.sort((a, b) => b.key - a.key).slice(0, n);
   // Small sets come round again to fill the round.
   while (picked.length < n && items.length) picked.push(items[Math.floor(rng() * items.length)]!);
-  return shuffle(picked, rng).map(({ h, script }, i) => makeKana(h, script, modes[(i + Math.floor(rng() * modes.length)) % modes.length]!, rng));
+  return shuffle(picked, rng);
 }
+
+/** `n` questions from `letters`, with missed ones coming up most and ones already right least. */
+export function drawKana(s: State, letters: string[], scripts: Script[], modes: KanaMode[], n: number, rng = Math.random): KanaQuestion[] {
+  return pickKana(s, letters, scripts, n, rng).map(({ h, script }, i) => makeKana(h, script, modes[(i + Math.floor(rng() * modes.length)) % modes.length]!, rng));
+}
+
+/** A letter to write by hand from its romaji; a combination is its two letters. */
+export interface KanaWriteCard {
+  h: string;
+  script: Script;
+  guide: boolean;
+}
+
+/** `n` letters to write, picked the same way as the quiz, so missed ones come up most. */
+export const drawKanaWriting = (s: State, letters: string[], scripts: Script[], n: number, guide: boolean, rng = Math.random): KanaWriteCard[] =>
+  pickKana(s, letters, scripts, n, rng).map(({ h, script }) => ({ h, script, guide }));

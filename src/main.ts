@@ -66,7 +66,7 @@ onRender(() => {
     <main class="page">${(SCREENS[page] ?? home)(arg)}</main></div>`;
   restoreSearch();
   fillVoices();
-  if (page === 'kanji') afterKanjiDraw();
+  if (page === 'kanji' || page === 'kana') afterKanjiDraw();
   if (page === 'scenes') startScene();
   else leaveScenes();
   if (current === 'home') tourOnHome();

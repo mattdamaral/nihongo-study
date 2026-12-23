@@ -1,9 +1,12 @@
 // The Kanji page in Learn: stroke order for every kanji in the words, and writing words by hand on a pad.
-// Stroke data comes from KanjiVG (see scripts/kanji-strokes.ts) and loads the first time it's needed.
+// The Kana page uses the same stroke pages, practice pad and writing session for its letters.
+// Stroke data comes from KanjiVG (see scripts/strokes.ts) and loads the first time it's needed.
 import { ALL_KANJI, drawWriting, drillFor, hasKanji, isKanji, KANJI_BY_DECK, learnedKanji, wordsWith, type WriteCard } from '../core/kanji';
 import { ruby, spokenToken, wordKana } from '../core/jp';
 import { shuffle } from '../core/quiz';
-import { answerKanji, isLearned, practiseKanji } from '../core/state';
+import { kanaKey, type KanaWriteCard } from '../core/kana';
+import { answerKana, answerKanji, isLearned, practiseKanji } from '../core/state';
+import { inScript, nameOf, romajiOf, toHiragana, toKatakana } from '../data/kana';
 import { judgeStroke, pathPoints, type Pt } from '../core/strokes';
 import { DECKS, WORDS, type DeckId } from '../data/words';
 import { actions, go, icon, plural, refresh, route, save, state, waves } from './app';
@@ -15,7 +18,7 @@ import { learnTabs, title, toggle, wordBlock } from './views';
 type Strokes = Record<string, [d: string, x: number, y: number][]>;
 let strokes: Strokes | null = null;
 let loading: Promise<Strokes> | null = null;
-const loadStrokes = () => (loading ??= import('../data/kanji-strokes.json').then((m) => (strokes = m.default as unknown as Strokes)));
+const loadStrokes = () => (loading ??= import('../data/strokes.json').then((m) => (strokes = m.default as unknown as Strokes)));
 
 const pointCache = new Map<string, Pt[][]>();
 const modelOf = (c: string) => {
@@ -74,7 +77,7 @@ const cardsFor = (n: number, decks: ReadonlySet<DeckId> = setup.decks) =>
 
 export function kanji(arg = ''): string {
   const c = decodeURIComponent(arg);
-  if (isKanji(c) && ALL_KANJI.includes(c)) return detail(c);
+  if (isKanji(c) && ALL_KANJI.includes(c)) return strokePage(c);
   const known = learnedKanji(state);
   const inDeck = new Map(DECKS.map((d) => [d.id, cardsFor(Infinity, new Set([d.id])).length]));
   for (const d of setup.decks) if (!inDeck.get(d)) setup.decks.delete(d);
@@ -103,30 +106,47 @@ export function kanji(arg = ''): string {
       <p class="muted credit">Stroke order from <a href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a> by Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.</p></section>`;
 }
 
-function detail(c: string): string {
-  const back = `<a class="link back-link" href="#/kanji">${icon('back')} Kanji</a>`;
+/** Where a character's stroke page is. */
+const pageOf = (c: string) => `#/${isKanji(c) ? 'kanji' : 'kana'}/${encodeURIComponent(c)}`;
+const isSmall = (k: string) => nameOf(k).startsWith('small');
+
+/** The stroke order page of a kanji or a kana letter. */
+export function strokePage(c: string): string {
+  const kanjiPage = isKanji(c);
+  const back = `<a class="link back-link" href="#/${kanjiPage ? 'kanji' : 'kana'}">${icon('back')} ${kanjiPage ? 'Kanji' : 'Kana'}</a>`;
   if (!strokes) {
-    void loadStrokes().then(() => route()[0] === 'kanji' && refresh());
+    void loadStrokes().then(() => ['kanji', 'kana'].includes(route()[0]!) && refresh());
     return `${back}<p class="muted">Loading the strokes…</p>`;
   }
   const n = strokes[c]!.length;
-  const words = wordsWith(c);
+  const name = kanjiPage ? '' : ` <span class="kana-name">${nameOf(c)}</span>`;
+  const test = kanjiPage || !isSmall(c);
   return `${back}
     <section class="card kanji-detail">
       <div class="kanji-hero" lang="ja">${orderDiagram(c)}</div>
-      <p class="kanji-count"><b lang="ja">${c}</b> ${plural(n, 'stroke')} · start at the dot, finish at the arrow</p>
-      <div class="row center"><button class="btn" data-a="kanjiPlay" data-v="${c}">${icon('next')} Play</button><button class="btn gold" data-a="kanjiDrill" data-v="${c}">Test me</button></div>
+      <p class="kanji-count"><b lang="ja">${c}</b>${name} · ${plural(n, 'stroke')} · start at the dot, finish at the arrow</p>
+      <div class="row center">${kanjiPage ? '' : speakButton(c)}<button class="btn" data-a="kanjiPlay" data-v="${c}">${icon('next')} Play</button>${test ? `<button class="btn gold" data-a="kanjiDrill" data-v="${c}">Test me</button>` : ''}</div>
     </section>
     <section class="card kanji-practice"><h3>Practice</h3>
-      <p class="muted">Write it as many times as you like. The gold dot shows where the next stroke starts. Nothing here is scored; tap Test me when you’re ready.</p>
+      <p class="muted">Write it as many times as you like. The gold dot shows where the next stroke starts. Nothing here is scored${test ? "; tap Test me when you’re ready" : ""}.</p>
       <div class="pad practice-pad">${practicePad(c)}</div>
       <p class="prompt write-status practice-status" role="status">${practiceStatus(c)}</p>
       <div class="row center"><button class="btn" data-a="practiceTemplate" aria-pressed="${practice.template}">${practice.template ? 'Hide' : 'Show'} template</button><button class="btn" data-a="practiceHint">Hint</button><button class="btn" data-a="practiceClear">Clear</button></div>
     </section>
     <section class="card"><h3>Stroke by stroke</h3><div class="kanji-steps">${Array.from({ length: n }, (_, k) => stepDiagram(c, k)).join('')}</div></section>
-    <section class="card"><h3>Words with ${c}</h3><ul class="kanji-words">${words
-      .map((w) => `<li><button data-a="word" data-v="${w.id}">${wordBlock(w)}<span>${w.en}</span>${isLearned(state, w) ? icon('check') : ''}</button></li>`)
-      .join('')}</ul></section>`;
+    ${kanjiPage ? wordsCard(c) : twinCard(c)}`;
+}
+
+const wordsCard = (c: string) =>
+  `<section class="card"><h3>Words with ${c}</h3><ul class="kanji-words">${wordsWith(c)
+    .map((w) => `<li><button data-a="word" data-v="${w.id}">${wordBlock(w)}<span>${w.en}</span>${isLearned(state, w) ? icon('check') : ''}</button></li>`)
+    .join('')}</ul></section>`;
+
+/** The same letter in the other script. */
+function twinCard(k: string): string {
+  const h = toHiragana(k);
+  const [twin, script] = h === k ? [toKatakana(k), 'katakana'] : [h, 'hiragana'];
+  return `<section class="card"><h3>In ${script}</h3><a class="kanji-cell kana-twin" href="${pageOf(twin)}" lang="ja" aria-label="${twin}, stroke order">${twin}</a></section>`;
 }
 
 let playing: ReturnType<typeof setTimeout> | undefined;
@@ -150,7 +170,12 @@ Object.assign(actions, {
     refresh();
   },
   startKanji: () => void startWriting(cardsFor(setup.size), 'Write', 'kanji'),
-  kanjiDrill: (c: string) => void startWriting(drillFor(c), `Write ${c}`, `kanji/${encodeURIComponent(c)}`),
+  kanjiDrill: (c: string) =>
+    void startWriting(
+      isKanji(c) ? drillFor(c) : [{ h: toHiragana(c), script: toHiragana(c) === c ? 'hiragana' : 'katakana', guide: false }],
+      `Write ${c}`,
+      pageOf(c).slice(2),
+    ),
   kanjiPlay: (c: string) => {
     const hero = document.querySelector<HTMLElement>('.kanji-hero');
     if (!hero || !strokes) return;
@@ -221,8 +246,10 @@ function practiceStroke(pts: Pt[], path: SVGPathElement) {
   if (p.ink.length < model.length) return redrawPractice();
   // The whole kanji: show it in teal, then a clean pad for another go.
   p.times++;
-  practiseKanji(state, p.c);
-  save();
+  if (isKanji(p.c)) {
+    practiseKanji(state, p.c);
+    save();
+  }
   p.busy = true;
   document.querySelector('.practice-pad')!.classList.add('is-complete');
   document.querySelector('.practice-pad .pad-hint')!.innerHTML = '';
@@ -262,12 +289,19 @@ Object.assign(actions, {
   },
 } satisfies typeof actions);
 
-// --- Writing words by hand ---
+// --- Writing words by hand, or kana letters ---
+
+type AnyCard = WriteCard | KanaWriteCard;
+const isKanaCard = (card: AnyCard): card is KanaWriteCard => 'h' in card;
+/** What's written: the word, or the letter in its script. */
+const textOf = (card: AnyCard) => (isKanaCard(card) ? inScript(card.h, card.script) : card.word.id);
+/** Which characters are written by hand: a word's kanji, or every character of a letter. */
+const slotsOf = (card: AnyCard) => (isKanaCard(card) ? [...textOf(card)].map((_, i) => i) : card.write);
 
 interface Writing {
   label: string;
   back: string;
-  queue: { card: WriteCard; again: boolean }[];
+  queue: { card: AnyCard; again: boolean }[];
   pos: number;
   /** Which of the card's kanji is being written. */
   slot: number;
@@ -286,16 +320,16 @@ interface Writing {
   answeredAt: number;
   score: number;
   asked: number;
-  missed: WriteCard[];
+  missed: AnyCard[];
 }
 
 let w: Writing | null = null;
 export const hasWrite = () => w !== null;
 export const endWrite = () => void (w = null);
 
-const fresh = (card: WriteCard) => ({ slot: 0, ink: [], misses: 0, hint: false, helped: card.write.map(() => false), note: '', busy: false, done: false, right: false });
+const fresh = (card: AnyCard) => ({ slot: 0, ink: [], misses: 0, hint: false, helped: slotsOf(card).map(() => false), note: '', busy: false, done: false, right: false });
 
-async function startWriting(cards: WriteCard[], label: string, back: string) {
+export async function startWriting(cards: AnyCard[], label: string, back: string) {
   if (!cards.length) return;
   await loadStrokes();
   w = { label, back, queue: cards.map((card) => ({ card, again: false })), pos: 0, answeredAt: 0, score: 0, asked: 0, missed: [], ...fresh(cards[0]!) };
@@ -303,14 +337,15 @@ async function startWriting(cards: WriteCard[], label: string, back: string) {
 }
 
 const current = () => w!.queue[w!.pos]!.card;
-const kanjiNow = () => [...current().word.id][current().write[w!.slot]!]!;
+const kanjiNow = () => [...textOf(current())][slotsOf(current())[w!.slot]!]!;
 
 function status(): string {
   const r = w!;
   if (r.done) return r.right ? 'Correct' : 'Not quite';
   if (r.note) return r.note;
   const n = modelOf(kanjiNow()).length;
-  const which = current().write.length > 1 ? `Kanji ${r.slot + 1} of ${current().write.length} · ` : '';
+  const slots = slotsOf(current()).length;
+  const which = slots > 1 ? `${isKanaCard(current()) ? 'Letter' : 'Kanji'} ${r.slot + 1} of ${slots} · ` : '';
   return `${which}Stroke ${Math.min(r.ink.length + 1, n)} of ${n}`;
 }
 
@@ -325,10 +360,11 @@ export const writeView = () => `<div class="session">${waves('left')}${waves('ri
 function writeCard(): string {
   const r = w!;
   const { card, again } = r.queue[r.pos]!;
-  const chars = [...card.word.id];
+  const chars = [...textOf(card)];
+  const slots = slotsOf(card);
   const word = chars
     .map((ch, i) => {
-      const k = card.write.indexOf(i);
+      const k = slots.indexOf(i);
       if (k < 0) return `<span class="w-given">${ch}</span>`;
       const at = r.done || k < r.slot ? 'done' : k === r.slot ? 'now' : 'todo';
       return `<span class="w-slot ${at}">${at === 'done' ? ch : ''}</span>`;
@@ -336,26 +372,35 @@ function writeCard(): string {
     .join('');
   const c = r.done ? '' : kanjiNow();
   const pad = r.done
-    ? `<div class="pad-result">${card.write.map((i) => `<a href="#/kanji/${encodeURIComponent(chars[i]!)}" aria-label="Stroke order of ${chars[i]}">${orderDiagram(chars[i]!)}</a>`).join('')}</div>`
+    ? `<div class="pad-result">${slots.map((i) => `<a href="${pageOf(chars[i]!)}" aria-label="Stroke order of ${chars[i]}">${orderDiagram(chars[i]!)}</a>`).join('')}</div>`
     : `<svg class="pad-svg" ${SVG} role="img" aria-label="Writing pad: draw ${status().toLowerCase()}">
         <path class="pad-grid" d="M54.5 0V109M0 54.5H109"/>
         ${card.guide ? `<g class="pad-guide">${strokes![c]!.map(([d]) => `<path d="${d}"/>`).join('')}</g>` : ''}
         <g class="pad-hint">${r.hint ? hintStroke(c, r.ink.length) : ''}</g>
         <g class="pad-ink">${r.ink.map((pts) => `<path d="${line(pts)}"/>`).join('')}</g></svg>`;
+  const kana = isKanaCard(card);
+  const say = kana ? textOf(card) : spokenToken(card.word.jp);
+  const ask = kana ? `Write “${romajiOf(card.h)}” in ${card.script}` : card.word.en;
   return `${top(again ? 'One more try' : r.label, r.pos, r.queue.length, r.back)}
     <main class="stage ask"><section class="card question write">
-      <p class="write-en">${card.word.en}</p>
-      <div class="write-word" lang="ja" aria-label="${r.done ? card.word.id : wordKana(card.word)}">${word}</div>
-      <p class="write-kana" lang="ja">${wordKana(card.word)}</p>
+      <p class="write-en">${ask}</p>
+      <div class="write-word" lang="ja" aria-label="${r.done ? textOf(card) : kana ? ask : wordKana(card.word)}">${word}</div>
+      ${kana ? '' : `<p class="write-kana" lang="ja">${wordKana(card.word)}</p>`}
       <div class="pad${r.done ? ' is-done' : ''}">${pad}</div>
       <p class="prompt write-status ${r.done ? (r.right ? 'right' : 'wrong') : ''}" role="status">${status()}</p>
       <div class="q-actions">${
         r.done
-          ? `<div class="continue-row">${speakButton(spokenToken(card.word.jp))}<button class="btn gold wide" data-a="writeNext" data-focus>Continue ${icon('next')}</button></div>`
-          : `<div class="links">${speakButton(spokenToken(card.word.jp))}<button class="link" data-a="writeHint" ${r.hint ? 'disabled' : ''}>Hint</button><button class="link" data-a="writeSkip">I don’t know</button></div>`
+          ? `<div class="continue-row">${speakButton(say)}<button class="btn gold wide" data-a="writeNext" data-focus>Continue ${icon('next')}</button></div>`
+          : `<div class="links">${speakButton(say)}<button class="link" data-a="writeHint" ${r.hint ? 'disabled' : ''}>Hint</button><button class="link" data-a="writeSkip">I don’t know</button></div>`
       }</div></section>
-      ${r.done ? `<section class="card feedback ${r.right ? 'right' : 'wrong'}"><p class="answer">${wordBlock(card.word)}<span>${card.word.en}</span></p>${r.right ? '' : '<p class="why">A hint was needed, so it comes back for one more try. Tap a kanji above to study its strokes.</p>'}</section>` : ''}</main>`;
+      ${r.done ? `<section class="card feedback ${r.right ? 'right' : 'wrong'}"><p class="answer">${answerLine(card)}</p>${r.right ? '' : `<p class="why">A hint was needed, so it comes back for one more try. Tap ${kana ? 'the letter' : 'a kanji'} above to study its strokes.</p>`}</section>` : ''}</main>`;
 }
+
+/** The answer: the word with its reading and meaning, or the letter in both scripts with its romaji. */
+const answerLine = (card: AnyCard) =>
+  isKanaCard(card)
+    ? `<span class="jp" lang="ja">${inScript(card.h, 'hiragana')} ${inScript(card.h, 'katakana')}</span><span>${romajiOf(card.h)}</span>`
+    : `${wordBlock(card.word)}<span>${card.word.en}</span>`;
 
 function writeSummary(): string {
   const { score, asked, missed, back } = w!;
@@ -363,19 +408,21 @@ function writeSummary(): string {
     <h1 lang="ja">${missed.length ? 'お疲れさま！' : 'よくできました！'}</h1>
     <p class="prompt">${missed.length ? 'Good work today.' : 'Well done!'}</p>
     <p>${score} of ${asked} written without a hint.</p>
-    ${missed.length ? `<ul class="missed">${missed.map((c) => `<li><span class="jp" lang="ja">${ruby(c.word.jp, state.furigana)}</span><span>${c.word.en}</span></li>`).join('')}</ul>` : ''}
+    ${missed.length ? `<ul class="missed">${missed.map((c) => `<li>${isKanaCard(c) ? answerLine(c) : `<span class="jp" lang="ja">${ruby(c.word.jp, state.furigana)}</span><span>${c.word.en}</span>`}</li>`).join('')}</ul>` : ''}
     <div class="row center">${missed.length ? '<button class="btn" data-a="writeRetry">Write what you missed</button>' : ''}
-    <button class="btn gold" data-a="go" data-v="${back}" data-focus>Back to Kanji</button></div></section></main>`;
+    <button class="btn gold" data-a="go" data-v="${back}" data-focus>Back to ${back.startsWith('kana') ? 'Kana' : 'Kanji'}</button></div></section></main>`;
 }
 
 function grade(skipped: boolean) {
   const r = w!;
   const { card, again } = r.queue[r.pos]!;
-  const chars = [...card.word.id];
-  const results = card.write.map((i, k): [string, boolean] => [chars[i]!, !skipped && !r.helped[k]]);
-  const right = results.every(([, ok]) => ok);
+  const right = !skipped && !r.helped.some(Boolean);
   hush();
-  answerKanji(state, results);
+  if (isKanaCard(card)) answerKana(state, kanaKey(card.h, card.script), right);
+  else {
+    const chars = [...card.word.id];
+    answerKanji(state, card.write.map((i, k): [string, boolean] => [chars[i]!, !skipped && !r.helped[k]]));
+  }
   save();
   playSound(right ? 'correct' : 'wrong');
   if (!again) {
@@ -408,7 +455,7 @@ function strokeDrawn(pts: Pt[], path: SVGPathElement) {
     document.querySelector('.pad')!.classList.add('is-complete');
     setTimeout(() => {
       if (w !== r) return;
-      if (r.slot + 1 < current().write.length) {
+      if (r.slot + 1 < slotsOf(current()).length) {
         Object.assign(r, { slot: r.slot + 1, ink: [], misses: 0, hint: false, note: '', busy: false });
         refresh();
       } else grade(false);

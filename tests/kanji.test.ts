@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import STROKES from '../src/data/kanji-strokes.json';
+import STROKES from '../src/data/strokes.json';
 import { ALL_KANJI, drawWriting, drillFor, isKanji, KANJI_BY_DECK, learnedKanji, wordsWith } from '../src/core/kanji';
 import { judgeStroke, lengthOf, pathPoints, resample, type Pt } from '../src/core/strokes';
 import { answerKanji, defaultState, parseState, practiseKanji } from '../src/core/state';
 import { WORDS } from '../src/data/words';
+import { KANA_CHARS, nameOf, toHiragana } from '../src/data/kana';
+import { drawKanaWriting, kanaKey } from '../src/core/kana';
+
+const KANA = [...KANA_CHARS];
+/** Both kinds of character the pad judges. */
+const SETS: [string, string[]][] = [
+  ['kanji', ALL_KANJI],
+  ['kana', KANA],
+];
 
 const strokes = STROKES as unknown as Record<string, [string, number, number][]>;
 const points = (c: string) => strokes[c]!.map(([d]) => pathPoints(d));
@@ -20,12 +29,12 @@ describe('kanji', () => {
   it('has the stroke order of every kanji in the words', () => {
     expect(ALL_KANJI.length).toBeGreaterThan(200);
     for (const c of ALL_KANJI) expect(strokes[c], c).toBeDefined();
-    expect(Object.keys(strokes).sort()).toEqual([...ALL_KANJI].sort());
+    expect(Object.keys(strokes).sort()).toEqual([...ALL_KANJI, ...KANA].sort());
     expect(KANJI_BY_DECK.flatMap((g) => g.kanji).sort()).toEqual([...ALL_KANJI].sort());
     expect(['一', '人', '口', '水', '食', '魚'].map((c) => strokes[c]!.length)).toEqual([1, 2, 3, 4, 9, 11]);
   });
   it('reads every path into points inside the box', () => {
-    for (const c of ALL_KANJI) {
+    for (const c of [...ALL_KANJI, ...KANA]) {
       for (const pts of points(c)) {
         expect(pts.length).toBeGreaterThan(1);
         for (const [x, y] of pts) {
@@ -41,13 +50,13 @@ describe('kanji', () => {
     expect(one![0]![0]).toBeLessThan(one!.at(-1)![0]);
     expect(lengthOf(one!)).toBeGreaterThan(60);
   });
-  it('accepts a wobbly copy of the right stroke, and spots one drawn backwards', () => {
+  it.each(SETS)('%s: accepts a wobbly copy of the right stroke, and spots one drawn backwards', (_, chars) => {
     let seed = 1;
     let wobbly = 0;
     let long = 0;
     let told = 0;
     let passed = 0;
-    for (const c of ALL_KANJI) {
+    for (const c of chars) {
       const all = points(c);
       all.forEach((pts, i) => {
         expect(judgeStroke(pts, all, i).ok, `${c} ${i + 1}`).toBe(true);
@@ -65,13 +74,15 @@ describe('kanji', () => {
     // Usually it can say why; not when the reversed stroke looks like another one.
     expect(told / long).toBeGreaterThan(0.95);
   });
-  it('rejects a wobbly next stroke drawn in place of the current one', () => {
+  it.each(SETS)('%s: rejects a wobbly next stroke drawn in place of the current one', (_, chars) => {
     let pairs = 0;
     let passed = 0;
     let seed = 7;
-    for (const c of ALL_KANJI) {
+    for (const c of chars) {
       const all = points(c);
       for (let i = 0; i + 1 < all.length; i++) {
+        // The two ticks of ゛ look the same either way round, and so does the letter.
+        if (lengthOf(all[i]!) < 15 && lengthOf(all[i + 1]!) < 15) continue;
         pairs++;
         if (judgeStroke(wobble(all[i + 1]!, 3, seed++), all, i).ok) passed++;
       }
@@ -135,5 +146,27 @@ describe('kanji', () => {
     practiseKanji(s, '水');
     practiseKanji(s, '水');
     expect(parseState(JSON.parse(JSON.stringify({ ...s, kanjiPractice: { ...s.kanjiPractice, x: 1, 茶: 0, 肉: 1.5 } })))!.kanjiPractice).toEqual({ 水: 2 });
+  });
+});
+
+describe('kana writing', () => {
+  it('has the strokes of every letter in both scripts, small ゃ ゅ ょ included', () => {
+    expect(KANA.length).toBe(148);
+    expect(['あ', 'ア', 'ん', 'ン', 'が', 'ぱ', 'ゃ', 'ョ'].every((k) => KANA_CHARS.has(k))).toBe(true);
+    expect(['あ', 'い', 'か', 'が', 'ぱ', 'ア', 'ガ'].map((k) => strokes[k]!.length)).toEqual([3, 2, 3, 5, 4, 2, 4]);
+    expect([nameOf('カ'), nameOf('ゃ'), nameOf('ョ'), toHiragana('ギョ')]).toEqual(['ka', 'small ya', 'small yo', 'ぎょ']);
+  });
+  it('picks letters to write in the scripts asked for, missed ones most', () => {
+    const s = defaultState();
+    const cards = drawKanaWriting(s, ['か', 'きゃ'], ['katakana'], 4, false);
+    expect(cards).toHaveLength(4);
+    expect(cards.every((c) => c.script === 'katakana' && !c.guide && ['か', 'きゃ'].includes(c.h))).toBe(true);
+    s.kana[kanaKey('か', 'hiragana')] = false;
+    s.kana[kanaKey('さ', 'hiragana')] = true;
+    let r = 3;
+    const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    let ka = 0;
+    for (let i = 0; i < 400; i++) if (drawKanaWriting(s, ['か', 'さ'], ['hiragana'], 1, true, rng)[0]!.h === 'か') ka++;
+    expect(ka / 400).toBeGreaterThan(0.7);
   });
 });

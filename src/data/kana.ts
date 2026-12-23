@@ -73,6 +73,19 @@ export function romajiOf(h: string): string {
   return /^(sh|ch|j)i$/.test(base) ? base.slice(0, -1) + SMALL[small] : base.slice(0, -1) + 'y' + SMALL[small];
 }
 
+/** Hiragana for a letter in either script. */
+export const toHiragana = (k: string) => k.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+/** Every single character in the charts with its stroke order, small ゃ ゅ ょ included, in both scripts. */
+export const KANA_CHARS: ReadonlySet<string> = (() => {
+  const h = [...new Set(ROWS.flatMap((r) => [...r.kana.join('')]))];
+  return new Set([...h, ...h.map(toKatakana)]);
+})();
+/** "ka" for か or カ; "small ya" for ゃ. */
+export const nameOf = (k: string) => {
+  const h = toHiragana(k);
+  return SMALL[h] ? `small y${SMALL[h]}` : romajiOf(h);
+};
+
 /** Every letter, in chart order. */
 export const ALL_KANA = ROWS.flatMap((r) => r.kana.filter(Boolean));
 export const ROW_OF = new Map(ROWS.flatMap((r) => r.kana.filter(Boolean).map((k) => [k, r] as const)));

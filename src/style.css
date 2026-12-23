@@ -192,6 +192,12 @@ rt { font-size: 0.5em; color: var(--teal); font-weight: 500; }
 .kana-grid.combo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kana-cell { display: grid; justify-items: center; gap: 0; padding: 8px 2px; min-height: 58px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; }
 button.kana-cell { cursor: pointer; }
+a.kana-cell { text-decoration: none; }
+a.kana-cell:hover { border-color: var(--teal); }
+.kana-small { margin: 6px 0 0; }
+.kana-small a { font-size: 1.3rem; padding: 0 6px; text-decoration: none; }
+.kana-name { color: var(--muted); }
+.kana-twin { width: 64px; justify-self: start; }
 .kana-cell b { font-size: 1.45rem; font-weight: 500; line-height: 1.2; }
 .kana-cell small { color: var(--muted); font-size: 0.75rem; }
 .kana-cell.empty { border: 0; background: none; }
