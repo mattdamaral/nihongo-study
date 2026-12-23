@@ -5,7 +5,7 @@ import { ruby, spokenToken, wordKana } from '../core/jp';
 import { shuffle } from '../core/quiz';
 import { answerKanji, isLearned, practiseKanji } from '../core/state';
 import { judgeStroke, pathPoints, type Pt } from '../core/strokes';
-import { WORDS } from '../data/words';
+import { DECKS, WORDS, type DeckId } from '../data/words';
 import { actions, go, icon, plural, refresh, route, save, state, waves } from './app';
 import { DOUBLE_TAP_MS, top } from './session';
 import { playSound } from './sound';
@@ -66,16 +66,20 @@ const playDiagram = (c: string) =>
 
 // --- The page ---
 
-/** Not saved: starts on practised kanji and tracing every visit. */
-const setup = { all: false, guide: true, size: 5 };
-/** The test: words with the kanji you've practised (only those are written), or every kanji. */
-const cardsFor = (n: number) => drawWriting(state, WORDS.filter(hasKanji), n, setup.guide, Math.random, setup.all ? undefined : learnedKanji(state));
+/** Not saved: starts on practised kanji, every category and tracing every visit. No categories picked means all of them. */
+const setup = { all: false, guide: true, size: 5, decks: new Set<DeckId>() };
+/** The test: words from the picked categories with the kanji you've practised (only those are written), or every kanji. */
+const cardsFor = (n: number, decks: ReadonlySet<DeckId> = setup.decks) =>
+  drawWriting(state, WORDS.filter((w) => hasKanji(w) && (!decks.size || decks.has(w.deck))), n, setup.guide, Math.random, setup.all ? undefined : learnedKanji(state));
 
 export function kanji(arg = ''): string {
   const c = decodeURIComponent(arg);
   if (isKanji(c) && ALL_KANJI.includes(c)) return detail(c);
   const known = learnedKanji(state);
+  const inDeck = new Map(DECKS.map((d) => [d.id, cardsFor(Infinity, new Set([d.id])).length]));
+  for (const d of setup.decks) if (!inDeck.get(d)) setup.decks.delete(d);
   const words = cardsFor(Infinity).length;
+  const decks = DECKS.filter((d) => WORDS.some((w) => w.deck === d.id && hasKanji(w)));
   const cell = (k: string) => {
     const last = state.kanji[k];
     const mark = last === undefined ? (known.has(k) ? '' : ' new') : last ? ' right' : ' missed';
@@ -85,11 +89,15 @@ export function kanji(arg = ''): string {
     <section class="card"><h3>Which kanji</h3>
       <div class="opts">${toggle('kanjiFrom', 'learned', !setup.all, 'Practised kanji', `${known.size} kanji`)}${toggle('kanjiFrom', 'all', setup.all, 'All kanji', `${ALL_KANJI.length} kanji`)}</div>
 </section>
+    <section class="card"><h3>Categories</h3><p class="muted">All of them, or pick one or more.</p>
+      <div class="opts">${toggle('kanjiDeck', '', !setup.decks.size, 'All categories', plural(cardsFor(Infinity, new Set()).length, 'word'))}${decks
+        .map((d) => toggle('kanjiDeck', d.id, setup.decks.has(d.id), d.name, plural(inDeck.get(d.id) ?? 0, 'word'), !inDeck.get(d.id)))
+        .join('')}</div></section>
     <section class="card"><h3>How</h3>
       <div class="opts">${toggle('kanjiGuide', '1', setup.guide, 'Trace', 'Write over a faint kanji')}${toggle('kanjiGuide', '0', !setup.guide, 'From memory', 'A hint after two misses')}</div>
       <div class="opts">${[5, 10, 20].map((x) => toggle('kanjiSize', x, setup.size === x, String(x))).join('')}</div></section>
     <button class="btn gold wide" data-a="startKanji" ${words ? '' : 'disabled'}>Write ${words ? plural(Math.min(setup.size, words), 'word') : 'words'} ${icon('next')}</button>
-    <p class="muted">${words ? 'Draw each stroke in order. Words whose kanji you miss come up more often.' : 'No kanji practised yet. Tap one below and write it on its practice pad, or pick All kanji.'}</p>
+    <p class="muted">${words ? 'Draw each stroke in order. Words whose kanji you miss come up more often.' : known.size ? 'None of your practised kanji are in these categories. Pick another, or All kanji.' : 'No kanji practised yet. Tap one below and write it on its practice pad, or pick All kanji.'}</p>
     <section class="kanji-list"><p class="muted">Tap a kanji to see its stroke order. Teal: last written right; red: missed; dim: not practised yet.</p>
       ${KANJI_BY_DECK.map(({ deck, kanji: list }) => `<h3>${deck.name}</h3><div class="kanji-grid">${list.map(cell).join('')}</div>`).join('')}
       <p class="muted credit">Stroke order from <a href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a> by Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.</p></section>`;
@@ -126,6 +134,11 @@ let playing: ReturnType<typeof setTimeout> | undefined;
 Object.assign(actions, {
   kanjiFrom: (v: string) => {
     setup.all = v === 'all';
+    refresh();
+  },
+  kanjiDeck: (v: string) => {
+    if (!v) setup.decks.clear();
+    else if (!setup.decks.delete(v as DeckId)) setup.decks.add(v as DeckId);
     refresh();
   },
   kanjiGuide: (v: string) => {
