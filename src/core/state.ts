@@ -29,6 +29,8 @@ export interface State {
   talk: Record<string, boolean>;
   /** Kana letter (hiragana and katakana apart) → whether the last answer was right. */
   kana: Record<string, boolean>;
+  /** Kanji → whether it was last written right, without hints. */
+  kanji: Record<string, boolean>;
   /** Local day → answers given that day. */
   days: Record<string, number>;
   xp: number;
@@ -60,6 +62,7 @@ export const defaultState = (): State => ({
   grammar: {},
   talk: {},
   kana: {},
+  kanji: {},
   days: {},
   xp: 0,
   goal: 20,
@@ -98,6 +101,9 @@ export function parseState(raw: unknown): State | null {
   }
   for (const [k, right] of Object.entries(isObj(raw.kana) ? raw.kana : {})) {
     if (KANA_KEYS.has(k) && typeof right === 'boolean') s.kana[k] = right;
+  }
+  for (const [k, right] of Object.entries(isObj(raw.kanji) ? raw.kanji : {})) {
+    if (/^\p{Script=Han}$/u.test(k) && typeof right === 'boolean') s.kanji[k] = right;
   }
   for (const [day, n] of Object.entries(isObj(raw.days) ? raw.days : {})) {
     if (/^\d{4}-\d\d-\d\d$/.test(day) && count(n)) s.days[day] = count(n);
@@ -218,6 +224,12 @@ const KANA_KEYS = new Set(ALL_KANA.flatMap((h) => [h, toKatakana(h)]));
 export function answerKana(s: State, key: string, right: boolean, now = Date.now()) {
   s.kana[key] = right;
   countAnswer(s, right, now);
+}
+
+/** One written word: each of its kanji, and whether it was right. Counts as one answer. */
+export function answerKanji(s: State, results: [kanji: string, right: boolean][], now = Date.now()) {
+  for (const [k, right] of results) s.kanji[k] = right;
+  countAnswer(s, results.every(([, right]) => right), now);
 }
 
 export function answerTalk(s: State, pattern: string, right: boolean, now = Date.now()) {

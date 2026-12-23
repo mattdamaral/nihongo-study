@@ -138,7 +138,7 @@ rt { font-size: 0.5em; color: var(--teal); font-weight: 500; }
 .select-bar.is-open { transform: translate(-50%, 0); visibility: visible; }
 
 /* Vocabulary / Grammar */
-.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--deep); }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(auto, 1fr); gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--deep); }
 .tabs :is(a, button) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 10px; color: var(--muted); font-weight: 700; text-decoration: none; }
 .tabs :is(a, button):hover { color: var(--ivory); }
 .tabs button { border: 0; background: none; font: inherit; cursor: pointer; }
@@ -203,6 +203,61 @@ button.kana-cell { cursor: pointer; }
 .kana-opt { font-size: 1.8rem; }
 .kana-answer { display: flex; align-items: center; justify-content: center; gap: 18px; }
 .kana-answer .kana-big { font-size: 3rem; }
+.kanji-list { display: grid; gap: 10px; }
+.kanji-list h3 { margin: 6px 0 0; }
+.kanji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.kanji-cell { display: grid; place-items: center; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ivory); font-size: 1.6rem; text-decoration: none; }
+.kanji-cell:hover { border-color: var(--teal); }
+.kanji-cell.right { border-color: var(--teal); }
+.kanji-cell.missed { border-color: #e07a6a; }
+.kanji-cell.new { color: var(--muted); opacity: 0.55; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.back-link .icon { width: 18px; height: 18px; }
+.kanji-detail { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.kanji-hero { width: min(100%, 280px); aspect-ratio: 1; border-radius: 12px; background: var(--deep); }
+.kanji-count b { font-size: 1.3rem; color: var(--ivory); margin-right: 4px; }
+.kanji-svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.kanji-svg path { stroke-width: 3.2; }
+.kanji-svg text { font: 700 7px system-ui, sans-serif; }
+.kanji-svg.play path { stroke: var(--ivory); stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-stroke 0.5s ease-in-out calc(var(--i) * 0.6s + 0.2s) forwards; }
+@keyframes draw-stroke { to { stroke-dashoffset: 0; } }
+.kanji-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.kanji-step { display: grid; gap: 2px; justify-items: center; }
+.kanji-step svg { aspect-ratio: 1; border-radius: 8px; background: var(--deep); }
+.kanji-step figcaption { color: var(--muted); font-size: 0.8rem; }
+.kanji-step .before { stroke: var(--ivory); }
+.kanji-step .after { stroke: var(--line); }
+.kanji-step .now { stroke: var(--teal); stroke-width: 4.5; }
+.kanji-svg .start, .pad .start { fill: var(--gold); }
+.kanji-words { list-style: none; padding: 0; display: grid; gap: 6px; }
+.kanji-words button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.kanji-words .jp { font-size: 1.25rem; color: var(--ivory); }
+.kanji-words button > span:not(.jp) { flex: 1; color: var(--muted); }
+.kanji-words .icon { color: var(--teal); }
+.question.write { display: grid; gap: 6px; justify-items: center; text-align: center; }
+.write-en { font-size: 1.45rem; font-weight: 700; color: var(--ivory); line-height: 1.25; }
+.write-word { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 2.7rem; font-size: 1.8rem; line-height: 1; color: var(--ivory); }
+.w-slot { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 2px dashed var(--line); border-radius: 8px; }
+.w-slot.now { border: 2px solid var(--gold); }
+.w-slot.done { border-color: transparent; }
+.write-kana { color: var(--teal); font-size: 1.1rem; }
+.pad { width: min(100%, 320px, 44svh); aspect-ratio: 1; margin-top: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--deep); touch-action: none; user-select: none; -webkit-user-select: none; }
+.pad-svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; cursor: crosshair; touch-action: none; }
+.pad-grid { stroke: var(--line); stroke-width: 0.5; stroke-dasharray: 2 2; }
+.pad-guide path { stroke: #24506b; stroke-width: 7; }
+.pad-ink path { stroke: var(--ivory); stroke-width: 4.5; }
+.pad-ink path.miss { stroke: var(--bad); opacity: 0; transition: opacity 0.4s ease-in; }
+.pad.is-complete .pad-ink path { stroke: var(--teal); transition: stroke 0.2s; }
+.hint-path { stroke: var(--teal); stroke-width: 5; opacity: 0.9; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-stroke 0.8s ease-in-out 0.1s forwards; }
+.pad-result { display: flex; width: 100%; height: 100%; }
+.pad-result a { display: grid; place-items: center; flex: 1; min-width: 0; }
+.pad-result svg { aspect-ratio: 1; height: auto; max-height: 100%; }
+.write .links { align-items: center; }
+.credit { margin-top: 10px; font-size: 0.8rem; }
+.credit a { color: var(--teal); }
+.write-status { min-height: 3em; display: grid; place-items: center; }
+.w-slot { margin: 0 3px; }
+@media (prefers-reduced-motion: reduce) { .kanji-svg.play path, .hint-path { animation-duration: 0.01s; } }
 .scene-practices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .scene-practice { display: grid; justify-items: start; gap: 4px; padding: 14px; text-align: left; color: inherit; border-color: var(--teal); }
 .scene-practice svg { color: var(--gold); }

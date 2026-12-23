@@ -1,0 +1,375 @@
+// The Kanji page in Learn: stroke order for every kanji in the words, and writing words by hand on a pad.
+// Stroke data comes from KanjiVG (see scripts/kanji-strokes.ts) and loads the first time it's needed.
+import { ALL_KANJI, drawWriting, drillFor, hasKanji, isKanji, KANJI_BY_DECK, wordsWith, type WriteCard } from '../core/kanji';
+import { ruby, spokenToken, wordKana } from '../core/jp';
+import { shuffle } from '../core/quiz';
+import { answerKanji, isLearned } from '../core/state';
+import { judgeStroke, pathPoints, type Pt } from '../core/strokes';
+import { WORDS } from '../data/words';
+import { actions, go, icon, plural, refresh, route, save, state, waves } from './app';
+import { DOUBLE_TAP_MS, top } from './session';
+import { playSound } from './sound';
+import { hush, speakButton } from './speaker';
+import { learnTabs, title, toggle, wordBlock } from './views';
+
+type Strokes = Record<string, [d: string, x: number, y: number][]>;
+let strokes: Strokes | null = null;
+let loading: Promise<Strokes> | null = null;
+const loadStrokes = () => (loading ??= import('../data/kanji-strokes.json').then((m) => (strokes = m.default as unknown as Strokes)));
+
+const pointCache = new Map<string, Pt[][]>();
+const modelOf = (c: string) => {
+  if (!pointCache.has(c)) pointCache.set(c, strokes![c]!.map(([d]) => pathPoints(d)));
+  return pointCache.get(c)!;
+};
+
+const SVG = 'viewBox="0 0 109 109" xmlns="http://www.w3.org/2000/svg"';
+const COLORS = ['#5fb3b3', '#e9cf9f', '#f0988c', '#7fd1a8', '#8fb8f0', '#d9a3e0'];
+const f = (n: number) => n.toFixed(1);
+const line = (pts: Pt[]) => (pts.length === 1 ? `M${f(pts[0]![0])} ${f(pts[0]![1])}l0.1 0` : pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y)}`).join(''));
+
+/** A small arrowhead at the end of a stroke, pointing the way it's drawn. */
+function arrow(pts: Pt[], color: string): string {
+  const [x, y] = pts.at(-1)!;
+  const [px, py] = pts[Math.max(0, pts.length - 4)]!;
+  const len = Math.hypot(x - px, y - py) || 1;
+  const [dx, dy] = [(x - px) / len, (y - py) / len];
+  const back = (s: number): string => `${f(x - dx * 5 + -dy * s)},${f(y - dy * 5 + dx * s)}`;
+  return `<polygon points="${f(x + dx * 1.5)},${f(y + dy * 1.5)} ${back(2.8)} ${back(-2.8)}" fill="${color}"/>`;
+}
+
+/** The kanji with each stroke in its own colour, a dot where it starts, an arrow where it ends, and its number. */
+function orderDiagram(c: string, cls = ''): string {
+  const all = strokes![c]!;
+  const pts = modelOf(c);
+  const body = all
+    .map(([d, x, y], i) => {
+      const color = COLORS[i % COLORS.length]!;
+      const [sx, sy] = pts[i]![0]!;
+      return `<path d="${d}" stroke="${color}"/>${arrow(pts[i]!, color)}<circle cx="${f(sx)}" cy="${f(sy)}" r="2.3" fill="${color}"/><text x="${x}" y="${y}" fill="${color}">${i + 1}</text>`;
+    })
+    .join('');
+  return `<svg class="kanji-svg order ${cls}" ${SVG} role="img" aria-label="${c}, ${plural(all.length, 'stroke')}">${body}</svg>`;
+}
+
+/** Stroke `k` drawn in teal over the ones before it, for the stroke-by-stroke strip. */
+function stepDiagram(c: string, k: number): string {
+  const pts = modelOf(c)[k]!;
+  const [sx, sy] = pts[0]!;
+  const body = strokes![c]!.map(([d], i) => (i < k ? `<path d="${d}" class="before"/>` : i > k ? `<path d="${d}" class="after"/>` : '')).join('');
+  return `<figure class="kanji-step"><svg class="kanji-svg" ${SVG} aria-hidden="true">${body}<path d="${strokes![c]![k]![0]}" class="now"/>${arrow(pts, 'var(--teal)')}<circle cx="${f(sx)}" cy="${f(sy)}" r="3" class="start"/></svg><figcaption>${k + 1}</figcaption></figure>`;
+}
+
+/** The strokes drawing themselves one after another. */
+const playDiagram = (c: string) =>
+  `<svg class="kanji-svg play" ${SVG} aria-hidden="true">${strokes![c]!.map(([d], i) => `<path d="${d}" pathLength="1" style="--i:${i}"/>`).join('')}</svg>`;
+
+// --- The page ---
+
+/** Not saved: starts on learned words and tracing every visit. */
+const setup = { all: false, guide: true, size: 5 };
+const wordsFor = () => WORDS.filter((w) => hasKanji(w) && (setup.all || isLearned(state, w)));
+
+export function kanji(arg = ''): string {
+  const c = decodeURIComponent(arg);
+  if (isKanji(c) && ALL_KANJI.includes(c)) return detail(c);
+  const learned = WORDS.filter((w) => hasKanji(w) && isLearned(state, w)).length;
+  const words = wordsFor().length;
+  const known = new Set(WORDS.filter((w) => isLearned(state, w)).flatMap((w) => [...w.id]));
+  const cell = (k: string) => {
+    const last = state.kanji[k];
+    const mark = last === undefined ? (known.has(k) ? '' : ' new') : last ? ' right' : ' missed';
+    return `<a class="kanji-cell${mark}" href="#/kanji/${encodeURIComponent(k)}" lang="ja">${k}</a>`;
+  };
+  return `${learnTabs('kanji')}${title('Kanji', 'See how each kanji is written, then write words by hand.')}
+    <section class="card"><h3>Which words</h3>
+      <div class="opts">${toggle('kanjiFrom', 'learned', !setup.all, 'Learned words', `${learned} with kanji`)}${toggle('kanjiFrom', 'all', setup.all, 'All words', `${WORDS.filter(hasKanji).length} with kanji`)}</div>
+</section>
+    <section class="card"><h3>How</h3>
+      <div class="opts">${toggle('kanjiGuide', '1', setup.guide, 'Trace', 'Write over a faint kanji')}${toggle('kanjiGuide', '0', !setup.guide, 'From memory', 'A hint after two misses')}</div>
+      <div class="opts">${[5, 10, 20].map((x) => toggle('kanjiSize', x, setup.size === x, String(x))).join('')}</div></section>
+    <button class="btn gold wide" data-a="startKanji" ${words ? '' : 'disabled'}>Write ${words ? plural(Math.min(setup.size, words), 'word') : 'words'} ${icon('next')}</button>
+    <p class="muted">${words ? 'Draw each stroke in order. Words whose kanji you miss come up more often.' : 'No learned words have kanji yet. Learn some words first, or pick All words.'}</p>
+    <section class="kanji-list"><p class="muted">Tap a kanji to see its stroke order. Teal: last written right; red: missed; dim: not in a word you’ve learned.</p>
+      ${KANJI_BY_DECK.map(({ deck, kanji: list }) => `<h3>${deck.name}</h3><div class="kanji-grid">${list.map(cell).join('')}</div>`).join('')}
+      <p class="muted credit">Stroke order from <a href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a> by Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.</p></section>`;
+}
+
+function detail(c: string): string {
+  const back = `<a class="link back-link" href="#/kanji">${icon('back')} Kanji</a>`;
+  if (!strokes) {
+    void loadStrokes().then(() => route()[0] === 'kanji' && refresh());
+    return `${back}<p class="muted">Loading the strokes…</p>`;
+  }
+  const n = strokes[c]!.length;
+  const words = wordsWith(c);
+  return `${back}
+    <section class="card kanji-detail">
+      <div class="kanji-hero" lang="ja">${orderDiagram(c)}</div>
+      <p class="kanji-count"><b lang="ja">${c}</b> ${plural(n, 'stroke')} · start at the dot, finish at the arrow</p>
+      <div class="row center"><button class="btn" data-a="kanjiPlay" data-v="${c}">${icon('next')} Play</button><button class="btn gold" data-a="kanjiDrill" data-v="${c}">Practice writing it</button></div>
+    </section>
+    <section class="card"><h3>Stroke by stroke</h3><div class="kanji-steps">${Array.from({ length: n }, (_, k) => stepDiagram(c, k)).join('')}</div></section>
+    <section class="card"><h3>Words with ${c}</h3><ul class="kanji-words">${words
+      .map((w) => `<li><button data-a="word" data-v="${w.id}">${wordBlock(w)}<span>${w.en}</span>${isLearned(state, w) ? icon('check') : ''}</button></li>`)
+      .join('')}</ul></section>`;
+}
+
+let playing: ReturnType<typeof setTimeout> | undefined;
+
+Object.assign(actions, {
+  kanjiFrom: (v: string) => {
+    setup.all = v === 'all';
+    refresh();
+  },
+  kanjiGuide: (v: string) => {
+    setup.guide = v === '1';
+    refresh();
+  },
+  kanjiSize: (v: string) => {
+    setup.size = Number(v);
+    refresh();
+  },
+  startKanji: () => void startWriting(drawWriting(state, wordsFor(), setup.size, setup.guide), 'Write', 'kanji'),
+  kanjiDrill: (c: string) => void startWriting(drillFor(c), `Write ${c}`, `kanji/${encodeURIComponent(c)}`),
+  kanjiPlay: (c: string) => {
+    const hero = document.querySelector<HTMLElement>('.kanji-hero');
+    if (!hero || !strokes) return;
+    clearTimeout(playing);
+    hero.innerHTML = playDiagram(c);
+    // Back to the numbered version once every stroke has drawn (see .play in style.css).
+    playing = setTimeout(() => {
+      if (document.contains(hero)) hero.innerHTML = orderDiagram(c);
+    }, strokes[c]!.length * 600 + 1200);
+  },
+} satisfies typeof actions);
+
+// --- Writing words by hand ---
+
+interface Writing {
+  label: string;
+  back: string;
+  queue: { card: WriteCard; again: boolean }[];
+  pos: number;
+  /** Which of the card's kanji is being written. */
+  slot: number;
+  /** Strokes accepted so far in it, as drawn. */
+  ink: Pt[][];
+  /** Misses on the current stroke. */
+  misses: number;
+  hint: boolean;
+  /** Per kanji: a hint was shown. */
+  helped: boolean[];
+  note: string;
+  /** Between the last stroke and the next kanji. */
+  busy: boolean;
+  done: boolean;
+  right: boolean;
+  answeredAt: number;
+  score: number;
+  asked: number;
+  missed: WriteCard[];
+}
+
+let w: Writing | null = null;
+export const hasWrite = () => w !== null;
+export const endWrite = () => void (w = null);
+
+const fresh = (card: WriteCard) => ({ slot: 0, ink: [], misses: 0, hint: false, helped: card.write.map(() => false), note: '', busy: false, done: false, right: false });
+
+async function startWriting(cards: WriteCard[], label: string, back: string) {
+  if (!cards.length) return;
+  await loadStrokes();
+  w = { label, back, queue: cards.map((card) => ({ card, again: false })), pos: 0, answeredAt: 0, score: 0, asked: 0, missed: [], ...fresh(cards[0]!) };
+  go('write');
+}
+
+const current = () => w!.queue[w!.pos]!.card;
+const kanjiNow = () => [...current().word.id][current().write[w!.slot]!]!;
+
+function status(): string {
+  const r = w!;
+  if (r.done) return r.right ? 'Correct' : 'Not quite';
+  if (r.note) return r.note;
+  const n = modelOf(kanjiNow()).length;
+  const which = current().write.length > 1 ? `Kanji ${r.slot + 1} of ${current().write.length} · ` : '';
+  return `${which}Stroke ${Math.min(r.ink.length + 1, n)} of ${n}`;
+}
+
+/** The next stroke, drawing itself from its start so its direction shows. */
+function hintStroke(c: string, k: number): string {
+  const [sx, sy] = modelOf(c)[k]![0]!;
+  return `<path d="${strokes![c]![k]![0]}" pathLength="1" class="hint-path"/><circle cx="${f(sx)}" cy="${f(sy)}" r="3.2" class="start"/>`;
+}
+
+export const writeView = () => `<div class="session">${waves('left')}${waves('right')}${w!.queue[w!.pos] ? writeCard() : writeSummary()}</div>`;
+
+function writeCard(): string {
+  const r = w!;
+  const { card, again } = r.queue[r.pos]!;
+  const chars = [...card.word.id];
+  const word = chars
+    .map((ch, i) => {
+      const k = card.write.indexOf(i);
+      if (k < 0) return `<span class="w-given">${ch}</span>`;
+      const at = r.done || k < r.slot ? 'done' : k === r.slot ? 'now' : 'todo';
+      return `<span class="w-slot ${at}">${at === 'done' ? ch : ''}</span>`;
+    })
+    .join('');
+  const c = r.done ? '' : kanjiNow();
+  const pad = r.done
+    ? `<div class="pad-result">${card.write.map((i) => `<a href="#/kanji/${encodeURIComponent(chars[i]!)}" aria-label="Stroke order of ${chars[i]}">${orderDiagram(chars[i]!)}</a>`).join('')}</div>`
+    : `<svg class="pad-svg" ${SVG} role="img" aria-label="Writing pad: draw ${status().toLowerCase()}">
+        <path class="pad-grid" d="M54.5 0V109M0 54.5H109"/>
+        ${card.guide ? `<g class="pad-guide">${strokes![c]!.map(([d]) => `<path d="${d}"/>`).join('')}</g>` : ''}
+        <g class="pad-hint">${r.hint ? hintStroke(c, r.ink.length) : ''}</g>
+        <g class="pad-ink">${r.ink.map((pts) => `<path d="${line(pts)}"/>`).join('')}</g></svg>`;
+  return `${top(again ? 'One more try' : r.label, r.pos, r.queue.length, r.back)}
+    <main class="stage ask"><section class="card question write">
+      <p class="write-en">${card.word.en}</p>
+      <div class="write-word" lang="ja" aria-label="${r.done ? card.word.id : wordKana(card.word)}">${word}</div>
+      <p class="write-kana" lang="ja">${wordKana(card.word)}</p>
+      <div class="pad${r.done ? ' is-done' : ''}">${pad}</div>
+      <p class="prompt write-status ${r.done ? (r.right ? 'right' : 'wrong') : ''}" role="status">${status()}</p>
+      <div class="q-actions">${
+        r.done
+          ? `<div class="continue-row">${speakButton(spokenToken(card.word.jp))}<button class="btn gold wide" data-a="writeNext" data-focus>Continue ${icon('next')}</button></div>`
+          : `<div class="links">${speakButton(spokenToken(card.word.jp))}<button class="link" data-a="writeHint" ${r.hint ? 'disabled' : ''}>Hint</button><button class="link" data-a="writeSkip">I don’t know</button></div>`
+      }</div></section>
+      ${r.done ? `<section class="card feedback ${r.right ? 'right' : 'wrong'}"><p class="answer">${wordBlock(card.word)}<span>${card.word.en}</span></p>${r.right ? '' : '<p class="why">A hint was needed, so it comes back for one more try. Tap a kanji above to study its strokes.</p>'}</section>` : ''}</main>`;
+}
+
+function writeSummary(): string {
+  const { score, asked, missed, back } = w!;
+  return `${top('Done', 1, 1, back)}<main class="stage"><section class="card question">
+    <h1 lang="ja">${missed.length ? 'お疲れさま！' : 'よくできました！'}</h1>
+    <p class="prompt">${missed.length ? 'Good work today.' : 'Well done!'}</p>
+    <p>${score} of ${asked} written without a hint.</p>
+    ${missed.length ? `<ul class="missed">${missed.map((c) => `<li><span class="jp" lang="ja">${ruby(c.word.jp, state.furigana)}</span><span>${c.word.en}</span></li>`).join('')}</ul>` : ''}
+    <div class="row center">${missed.length ? '<button class="btn" data-a="writeRetry">Write what you missed</button>' : ''}
+    <button class="btn gold" data-a="go" data-v="${back}" data-focus>Back to Kanji</button></div></section></main>`;
+}
+
+function grade(skipped: boolean) {
+  const r = w!;
+  const { card, again } = r.queue[r.pos]!;
+  const chars = [...card.word.id];
+  const results = card.write.map((i, k): [string, boolean] => [chars[i]!, !skipped && !r.helped[k]]);
+  const right = results.every(([, ok]) => ok);
+  hush();
+  answerKanji(state, results);
+  save();
+  playSound(right ? 'correct' : 'wrong');
+  if (!again) {
+    r.asked++;
+    if (right) r.score++;
+    else r.missed.push(card);
+  }
+  // Traced the second time, to learn it.
+  if (!right) r.queue.push({ card: { ...card, guide: true }, again: true });
+  Object.assign(r, { done: true, right, busy: false, answeredAt: Date.now() });
+  refresh();
+}
+
+function strokeDrawn(pts: Pt[], path: SVGPathElement) {
+  const r = w!;
+  const c = kanjiNow();
+  const model = modelOf(c);
+  const verdict = judgeStroke(pts, model, r.ink.length);
+  const el = document.querySelector<HTMLElement>('.write-status')!;
+  if (verdict.ok) {
+    Object.assign(r, { misses: 0, hint: false, note: '' });
+    r.ink.push(pts);
+    document.querySelector('.pad-hint')!.innerHTML = '';
+    if (r.ink.length < model.length) {
+      el.textContent = status();
+      return;
+    }
+    // The whole kanji: a moment to see it, then the next one or the result.
+    r.busy = true;
+    document.querySelector('.pad')!.classList.add('is-complete');
+    setTimeout(() => {
+      if (w !== r) return;
+      if (r.slot + 1 < current().write.length) {
+        Object.assign(r, { slot: r.slot + 1, ink: [], misses: 0, hint: false, note: '', busy: false });
+        refresh();
+      } else grade(false);
+    }, 600);
+    return;
+  }
+  path.classList.add('miss');
+  setTimeout(() => path.remove(), 450);
+  r.misses++;
+  r.note = verdict.backwards ? 'Right stroke, but start from the other end' : 'Not quite: try that stroke again';
+  el.textContent = r.note;
+  if (r.misses >= 2 && !r.hint) showHint();
+}
+
+function showHint() {
+  const r = w!;
+  r.hint = true;
+  r.helped[r.slot] = true;
+  document.querySelector('.pad-hint')!.innerHTML = hintStroke(kanjiNow(), r.ink.length);
+  document.querySelector<HTMLButtonElement>('[data-a=writeHint]')?.setAttribute('disabled', '');
+}
+
+/** After each draw: let the pad take strokes. */
+export function afterWriteDraw() {
+  document.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });
+  const svg = document.querySelector<SVGSVGElement>('.pad-svg');
+  if (!svg) return;
+  let id: number | null = null;
+  let pts: Pt[] = [];
+  let path: SVGPathElement | null = null;
+  const at = (e: PointerEvent): Pt => {
+    const box = svg.getBoundingClientRect();
+    return [((e.clientX - box.left) / box.width) * 109, ((e.clientY - box.top) / box.height) * 109];
+  };
+  svg.addEventListener('pointerdown', (e) => {
+    if (id !== null || !w || w.busy || w.done || e.button > 0) return;
+    e.preventDefault();
+    id = e.pointerId;
+    svg.setPointerCapture(id);
+    pts = [at(e)];
+    path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', line(pts));
+    svg.querySelector('.pad-ink')!.append(path);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    for (const ev of e.getCoalescedEvents?.() ?? [e]) pts.push(at(ev));
+    path!.setAttribute('d', line(pts));
+  });
+  svg.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (w && !w.done && !w.busy) strokeDrawn(pts, path!);
+  });
+  svg.addEventListener('pointercancel', (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    path?.remove();
+  });
+}
+
+Object.assign(actions, {
+  writeHint: () => {
+    if (w && !w.done && !w.busy && !w.hint) showHint();
+  },
+  writeSkip: () => {
+    if (w && !w.done && !w.busy) grade(true);
+  },
+  writeNext: () => {
+    // Continue appears where the pad's links were, so a double tap must not skip the result.
+    if (!w || Date.now() - w.answeredAt < DOUBLE_TAP_MS) return;
+    hush();
+    const next = w.queue[w.pos + 1];
+    Object.assign(w, { pos: w.pos + 1 }, next ? fresh(next.card) : {});
+    refresh();
+    window.scrollTo(0, 0);
+  },
+  writeRetry: () => {
+    const { missed, label, back } = w!;
+    void startWriting(shuffle(missed.map((card) => ({ ...card, guide: true }))), label, back);
+  },
+} satisfies typeof actions);

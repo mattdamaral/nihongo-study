@@ -4,6 +4,7 @@ import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { grammar } from './ui/grammar';
 import { kana } from './ui/kana';
+import { afterWriteDraw, endWrite, hasWrite, kanji, writeView } from './ui/kanji';
 import { afterRunDraw, endRun, hasRun, runView } from './ui/run';
 import { leaveScenes, scenes, startScene, updateScene } from './ui/scenes';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
@@ -24,10 +25,10 @@ const NAV: [string, string][] = [
   ['stats', 'Statistics'],
   ['settings', 'Settings'],
 ];
-const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, kana, scenes, practice, reading, library, stats, settings };
+const SCREENS: Record<string, (arg: string) => string> = { home, learn, deck: deckPage, grammar, kana, kanji, scenes, practice, reading, library, stats, settings };
 /** The tab to light up for screens that don't have their own. */
-const TAB_OF: Record<string, string> = { deck: 'learn', grammar: 'learn', kana: 'learn', voice: 'settings' };
-const inQuiz = () => hasSession() || hasRun();
+const TAB_OF: Record<string, string> = { deck: 'learn', grammar: 'learn', kana: 'learn', kanji: 'learn', voice: 'settings' };
+const inQuiz = () => hasSession() || hasRun() || hasWrite();
 
 if (IS_DEV) {
   SCREENS.voice = voiceTest;
@@ -52,6 +53,12 @@ onRender(() => {
     afterRunDraw();
     return;
   }
+  if (page === 'write' && hasWrite()) {
+    app.innerHTML = writeView();
+    leaveTour();
+    afterWriteDraw();
+    return;
+  }
   if (page === 'scenes' && updateScene()) return;
   const current = TAB_OF[page] ?? (SCREENS[page] ? page : 'home');
   app.innerHTML = `<div class="shell"><nav class="nav" aria-label="Main"><div class="brand"><i></i><div><b lang="ja">日本語</b><span>Nihongo Study</span></div></div>
@@ -70,6 +77,7 @@ window.addEventListener('hashchange', () => {
   hush();
   if (route()[0] !== 'session') endSession();
   if (route()[0] !== 'quiz') endRun();
+  if (route()[0] !== 'write') endWrite();
   refresh();
   window.scrollTo(0, 0);
 });
