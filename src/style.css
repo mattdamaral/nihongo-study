@@ -443,6 +443,12 @@ dialog::backdrop { background: #020b13cc; }
 .q-actions { display: grid; gap: 14px; align-content: start; width: 100%; min-height: 46px; }
 .q-actions.tall { min-height: 106px; }
 .continue-row { display: flex; align-items: center; gap: 10px; }
+/* Round like the speaker; the word shows only where it fits beside Continue. */
+.redo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 44px; height: 44px; border-radius: 99px; border: 1px solid var(--ocean); background: var(--deep); color: var(--ivory); font-weight: 700; }
+.redo-btn:hover { border-color: var(--teal); }
+.redo-btn .icon { width: 20px; height: 20px; }
+.redo-btn span { display: none; }
+@media (min-width: 420px) { .redo-btn { padding: 0 16px; } .redo-btn span { display: inline; } }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
 .links .link { min-height: 46px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }

@@ -27,14 +27,17 @@ for (const set of LOOKALIKES) for (const k of set) LOOK.set(k, new Set([...(LOOK
 /** The letters in some groups, in chart order. */
 export const lettersIn = (groups: ReadonlySet<KanaGroup>) => ROWS.filter((r) => groups.has(r.group)).flatMap((r) => r.kana.filter(Boolean));
 
-/** Three wrong letters for `h`, shown in `script`: lookalikes first, then the same row or column. Never one that sounds the same. */
+/** Three wrong letters for `h`, shown in `script`: lookalikes first, then the same row or column. Never one that sounds the same as it, or as another. */
 export function wrongFor(h: string, script: Script, rng = Math.random): string[] {
   const shown = inScript(h, script);
+  const said = new Set<string>();
   const score = (x: string) =>
     (LOOK.get(shown)?.has(inScript(x, script)) ? 3 : 0) + (ROW_OF.get(x) === ROW_OF.get(h) ? 1.5 : 0) + (vowelOf(x) === vowelOf(h) ? 1 : 0) + rng() * 1.2;
   return ALL_KANA.filter((x) => x !== h && isCombo(x) === isCombo(h) && romajiOf(x) !== romajiOf(h))
     .map((x) => ({ x, s: score(x) }))
     .sort((a, b) => b.s - a.s)
+    // じ and ぢ (and ず, づ) read and sound the same, so only one of each pair.
+    .filter((y) => !said.has(romajiOf(y.x)) && !!said.add(romajiOf(y.x)))
     .slice(0, WRONG)
     .map((y) => y.x);
 }

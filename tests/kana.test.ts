@@ -42,6 +42,12 @@ describe('kana', () => {
     expect(wrongFor('し', 'katakana').map(toKatakana)).toEqual(expect.arrayContaining(['ツ', 'ン', 'ソ']));
     expect(wrongFor('ぬ', 'hiragana')).toContain('め');
   });
+  it('never offers two wrong letters that read the same (じ ぢ, ず づ)', () => {
+    let r = 5;
+    const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    for (let t = 0; t < 30; t++)
+      for (const h of ALL_KANA) for (const script of ['hiragana', 'katakana'] as const) expect(new Set(wrongFor(h, script, rng).map(romajiOf)).size, h).toBe(3);
+  });
   it('asks each way with exactly one right answer', () => {
     const modes: KanaMode[] = ['read', 'write', 'listen', 'match'];
     for (const h of ALL_KANA) {

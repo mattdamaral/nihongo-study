@@ -346,18 +346,22 @@ interface Writing {
   score: number;
   asked: number;
   missed: AnyCard[];
+  /** The round as it started, for doing it again. */
+  cards: AnyCard[];
+  /** Writing a finished card again: for practice, not scored. */
+  redo: boolean;
 }
 
 let w: Writing | null = null;
 export const hasWrite = () => w !== null;
 export const endWrite = () => void (w = null);
 
-const fresh = (card: AnyCard) => ({ slot: 0, ink: [], misses: 0, hint: false, helped: slotsOf(card).map(() => false), note: '', busy: false, done: false, right: false });
+const fresh = (card: AnyCard) => ({ slot: 0, ink: [], misses: 0, hint: false, helped: slotsOf(card).map(() => false), note: '', busy: false, done: false, right: false, redo: false });
 
 export async function startWriting(cards: AnyCard[], label: string, back: string) {
   if (!cards.length) return;
   await loadStrokes();
-  w = { label, back, queue: cards.map((card) => ({ card, again: false })), pos: 0, answeredAt: 0, score: 0, asked: 0, missed: [], ...fresh(cards[0]!) };
+  w = { label, back, cards, queue: cards.map((card) => ({ card, again: false })), pos: 0, answeredAt: 0, score: 0, asked: 0, missed: [], ...fresh(cards[0]!) };
   go('write');
 }
 
@@ -415,10 +419,10 @@ function writeCard(): string {
       <p class="prompt write-status ${r.done ? (r.right ? 'right' : 'wrong') : ''}" role="status">${status()}</p>
       <div class="q-actions">${
         r.done
-          ? `<div class="continue-row">${speakButton(say)}<button class="btn gold wide" data-a="writeNext" data-focus>Continue ${icon('next')}</button></div>`
+          ? `<div class="continue-row">${speakButton(say)}<button class="redo-btn" data-a="writeRedo" aria-label="Redo: write it again, not scored" title="Redo">${icon('redo')}<span>Redo</span></button><button class="btn gold wide" data-a="writeNext" data-focus>Continue ${icon('next')}</button></div>`
           : `<div class="links">${speakButton(say)}<button class="link" data-a="writeHint" ${r.hint ? 'disabled' : ''}>Hint</button><button class="link" data-a="writeSkip">I don’t know</button></div>`
       }</div></section>
-      ${r.done ? `<section class="card feedback ${r.right ? 'right' : 'wrong'}"><p class="answer">${answerLine(card)}</p>${r.right ? '' : `<p class="why">A hint was needed, so it comes back for one more try. Tap ${kana ? 'the letter' : 'a kanji'} above to study its strokes.</p>`}</section>` : ''}</main>`;
+      ${r.done ? `<section class="card feedback ${r.right ? 'right' : 'wrong'}"><p class="answer">${answerLine(card)}</p>${r.redo ? '<p class="why">A practice try, so it wasn’t scored.</p>' : r.right ? '' : `<p class="why">A hint was needed, so it comes back for one more try. Tap ${kana ? 'the letter' : 'a kanji'} above to study its strokes.</p>`}</section>` : ''}</main>`;
 }
 
 /** The answer: the word with its reading and meaning, or the letter in both scripts with its romaji. */
@@ -434,7 +438,7 @@ function writeSummary(): string {
     <p class="prompt">${missed.length ? 'Good work today.' : 'Well done!'}</p>
     <p>${score} of ${asked} written without a hint.</p>
     ${missed.length ? `<ul class="missed">${missed.map((c) => `<li>${isKanaCard(c) ? answerLine(c) : `<span class="jp" lang="ja">${ruby(c.word.jp, state.furigana)}</span><span>${c.word.en}</span>`}</li>`).join('')}</ul>` : ''}
-    <div class="row center">${missed.length ? '<button class="btn" data-a="writeRetry">Write what you missed</button>' : ''}
+    <div class="row center">${missed.length ? '<button class="btn" data-a="writeRetry">Write what you missed</button>' : ''}<button class="btn" data-a="writeAgain">${icon('redo')} Do it again</button>
     <button class="btn gold" data-a="go" data-v="${back}" data-focus>Back to ${back.startsWith('kana') ? 'Kana' : 'Kanji'}</button></div></section></main>`;
 }
 
@@ -443,6 +447,12 @@ function grade(skipped: boolean) {
   const { card, again } = r.queue[r.pos]!;
   const right = !skipped && !r.helped.some(Boolean);
   hush();
+  if (r.redo) {
+    // Already scored the first time: just show how this try went.
+    playSound(right ? 'correct' : 'wrong');
+    Object.assign(r, { done: true, right, busy: false, answeredAt: Date.now() });
+    return refresh();
+  }
   if (isKanaCard(card)) answerKana(state, kanaKey(card.h, card.script), right);
   else {
     const chars = [...card.word.id];
@@ -562,6 +572,17 @@ Object.assign(actions, {
     Object.assign(w, { pos: w.pos + 1 }, next ? fresh(next.card) : {});
     refresh();
     window.scrollTo(0, 0);
+  },
+  writeRedo: () => {
+    // Redo appears where the pad's links were, so a double tap must not start it.
+    if (!w || !w.done || Date.now() - w.answeredAt < DOUBLE_TAP_MS) return;
+    hush();
+    Object.assign(w, fresh(current()), { redo: true });
+    refresh();
+  },
+  writeAgain: () => {
+    const { cards, label, back } = w!;
+    void startWriting(cards, label, back);
   },
   writeRetry: () => {
     const { missed, label, back } = w!;
