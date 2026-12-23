@@ -25,24 +25,32 @@ export interface WriteCard {
   guide: boolean;
 }
 
-export const cardFor = (word: Word, guide: boolean, only?: string): WriteCard => ({
+/** `only`: just these kanji are written; the word's other kanji are shown. */
+export const cardFor = (word: Word, guide: boolean, only?: ReadonlySet<string>): WriteCard => ({
   word,
-  write: [...word.id].flatMap((c, i) => (isKanji(c) && (!only || c === only) ? [i] : [])),
+  write: [...word.id].flatMap((c, i) => (isKanji(c) && (!only || only.has(c)) ? [i] : [])),
   guide,
 });
 
+/** Kanji written in full on their practice pad, or already tested. */
+export const learnedKanji = (s: State) => new Set(ALL_KANJI.filter((c) => s.kanjiPractice[c] || s.kanji[c] !== undefined));
+
 const weightOf = (s: State, c: string) => ({ false: 4, undefined: 2, true: 1 })[String(s.kanji[c]) as 'true' | 'false' | 'undefined'];
 
-/** Up to `n` words to write, with ones whose kanji were missed coming up most. */
-export function drawWriting(s: State, words: Word[], n: number, guide: boolean, rng = Math.random): WriteCard[] {
-  const pool = words.filter(hasKanji).map((w) => ({ w, key: rng() ** (1 / Math.max(...[...w.id].filter(isKanji).map((c) => weightOf(s, c)))) }));
-  return shuffle(pool.sort((a, b) => b.key - a.key).slice(0, n), rng).map(({ w }) => cardFor(w, guide));
+/** Up to `n` words to write (only the kanji in `only`, if given), with ones whose kanji were missed coming up most. */
+export function drawWriting(s: State, words: Word[], n: number, guide: boolean, rng = Math.random, only?: ReadonlySet<string>): WriteCard[] {
+  const pool = words
+    .map((w) => cardFor(w, guide, only))
+    .filter((card) => card.write.length)
+    .map((card) => ({ card, key: rng() ** (1 / Math.max(...card.write.map((i) => weightOf(s, [...card.word.id][i]!)))) }));
+  return shuffle(pool.sort((a, b) => b.key - a.key).slice(0, n), rng).map(({ card }) => card);
 }
 
 /** The test for one kanji, once it's been practised: written from memory in words that use it. */
 export function drillFor(c: string, rng = Math.random): WriteCard[] {
   const words = shuffle(wordsWith(c), rng).slice(0, 3);
-  const cards = words.map((w) => cardFor(w, false, c));
-  if (cards.length === 1) cards.push(cardFor(words[0]!, false, c));
+  const only = new Set([c]);
+  const cards = words.map((w) => cardFor(w, false, only));
+  if (cards.length === 1) cards.push(cardFor(words[0]!, false, only));
   return cards;
 }

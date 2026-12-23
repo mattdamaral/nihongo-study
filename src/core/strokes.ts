@@ -109,7 +109,8 @@ export function judgeStroke(drawn: Pt[], strokes: Pt[][], index: number): Verdic
   const best = Math.min(near, reversed);
   // Well inside the allowance counts as this stroke even where strokes crowd together (the dots of 灬).
   const closerToOther = near > limit / 2 && strokes.some((other, i) => i !== index && either(other) < best * 0.75);
-  const fromStart = lengthOf(model) < 15 || gap(a[0]!, b[0]!) <= gap(a[0]!, b[SAMPLES - 1]!);
+  // Drawn the right way round: the whole stroke lines up better forwards than backwards.
+  const fromStart = lengthOf(model) < 15 || near <= reversed;
   const ok = near < limit && fromStart && !closerToOther;
   return { ok, backwards: !ok && !closerToOther && reversed < limit };
 }

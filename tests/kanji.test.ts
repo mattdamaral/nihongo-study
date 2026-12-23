@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import STROKES from '../src/data/kanji-strokes.json';
-import { ALL_KANJI, drawWriting, drillFor, isKanji, KANJI_BY_DECK, wordsWith } from '../src/core/kanji';
+import { ALL_KANJI, drawWriting, drillFor, isKanji, KANJI_BY_DECK, learnedKanji, wordsWith } from '../src/core/kanji';
 import { judgeStroke, lengthOf, pathPoints, resample, type Pt } from '../src/core/strokes';
-import { answerKanji, defaultState, parseState } from '../src/core/state';
+import { answerKanji, defaultState, parseState, practiseKanji } from '../src/core/state';
 import { WORDS } from '../src/data/words';
 
 const strokes = STROKES as unknown as Record<string, [string, number, number][]>;
@@ -94,6 +94,20 @@ describe('kanji', () => {
     answerKanji(s, [['水', false]]);
     expect(hits()).toBeGreaterThan(before * 2);
   });
+  it('tests only the kanji practised, in any word that has them', () => {
+    const s = defaultState();
+    expect(learnedKanji(s).size).toBe(0);
+    expect(drawWriting(s, WORDS, 10, true, Math.random, learnedKanji(s))).toEqual([]);
+    practiseKanji(s, '水');
+    practiseKanji(s, '食');
+    answerKanji(s, [['牛', false]]);
+    expect([...learnedKanji(s)].sort()).toEqual(['水', '牛', '食'].sort());
+    const cards = drawWriting(s, WORDS, 100, true, Math.random, learnedKanji(s));
+    expect(cards.length).toBeGreaterThan(3);
+    // 牛乳 is asked, but only 牛 is written; 乳 is shown.
+    expect(cards.find((c) => c.word.id === '牛乳')!.write).toEqual([0]);
+    for (const card of cards) for (const i of card.write) expect(['水', '牛', '食']).toContain([...card.word.id][i]);
+  });
   it('tests one kanji from memory in words that use it', () => {
     for (const c of ALL_KANJI) {
       const cards = drillFor(c);
@@ -115,6 +129,11 @@ describe('kanji', () => {
     expect(back!.kanji).toEqual({ 食: true, 水: false });
     const old = JSON.parse(JSON.stringify(defaultState()));
     delete old.kanji;
+    delete old.kanjiPractice;
     expect(parseState(old)!.kanji).toEqual({});
+    expect(parseState(old)!.kanjiPractice).toEqual({});
+    practiseKanji(s, '水');
+    practiseKanji(s, '水');
+    expect(parseState(JSON.parse(JSON.stringify({ ...s, kanjiPractice: { ...s.kanjiPractice, x: 1, 茶: 0, 肉: 1.5 } })))!.kanjiPractice).toEqual({ 水: 2 });
   });
 });
