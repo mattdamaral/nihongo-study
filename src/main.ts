@@ -4,7 +4,7 @@ import { isSaveKey, load } from './core/state';
 import { bands, icon, onRender, refresh, replaceState, route } from './ui/app';
 import { grammar } from './ui/grammar';
 import { kana } from './ui/kana';
-import { afterWriteDraw, endWrite, hasWrite, kanji, writeView } from './ui/kanji';
+import { afterKanjiDraw, afterWriteDraw, endWrite, hasWrite, kanji, writeView } from './ui/kanji';
 import { afterRunDraw, endRun, hasRun, runView } from './ui/run';
 import { leaveScenes, scenes, startScene, updateScene } from './ui/scenes';
 import { afterSessionDraw, endSession, hasSession, session } from './ui/session';
@@ -66,6 +66,7 @@ onRender(() => {
     <main class="page">${(SCREENS[page] ?? home)(arg)}</main></div>`;
   restoreSearch();
   fillVoices();
+  if (page === 'kanji') afterKanjiDraw();
   if (page === 'scenes') startScene();
   else leaveScenes();
   if (current === 'home') tourOnHome();

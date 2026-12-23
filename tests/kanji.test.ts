@@ -94,12 +94,11 @@ describe('kanji', () => {
     answerKanji(s, [['水', false]]);
     expect(hits()).toBeGreaterThan(before * 2);
   });
-  it('drills one kanji in words that use it, traced first', () => {
+  it('tests one kanji from memory in words that use it', () => {
     for (const c of ALL_KANJI) {
       const cards = drillFor(c);
       expect(cards.length, c).toBeGreaterThanOrEqual(2);
-      expect(cards[0]!.guide).toBe(true);
-      expect(cards.at(-1)!.guide).toBe(false);
+      for (const card of cards) expect(card.guide).toBe(false);
       for (const card of cards) {
         expect(card.word.id).toContain(c);
         expect(card.write.map((i) => [...card.word.id][i])).toEqual(card.write.map(() => c));

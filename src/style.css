@@ -253,11 +253,15 @@ button.kana-cell { cursor: pointer; }
 .pad-result a { display: grid; place-items: center; flex: 1; min-width: 0; }
 .pad-result svg { aspect-ratio: 1; height: auto; max-height: 100%; }
 .write .links { align-items: center; }
+.kanji-practice { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.kanji-practice .pad { margin: 0; }
+.pad .start.next { animation: pulse-dot 1.4s ease-in-out infinite; }
+@keyframes pulse-dot { 50% { opacity: 0.35; } }
 .credit { margin-top: 10px; font-size: 0.8rem; }
 .credit a { color: var(--teal); }
 .write-status { min-height: 3em; display: grid; place-items: center; }
 .w-slot { margin: 0 3px; }
-@media (prefers-reduced-motion: reduce) { .kanji-svg.play path, .hint-path { animation-duration: 0.01s; } }
+@media (prefers-reduced-motion: reduce) { .kanji-svg.play path, .hint-path { animation-duration: 0.01s; } .pad .start.next { animation: none; } }
 .scene-practices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .scene-practice { display: grid; justify-items: start; gap: 4px; padding: 14px; text-align: left; color: inherit; border-color: var(--teal); }
 .scene-practice svg { color: var(--gold); }

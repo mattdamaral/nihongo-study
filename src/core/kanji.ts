@@ -39,10 +39,10 @@ export function drawWriting(s: State, words: Word[], n: number, guide: boolean, 
   return shuffle(pool.sort((a, b) => b.key - a.key).slice(0, n), rng).map(({ w }) => cardFor(w, guide));
 }
 
-/** Practice for one kanji: words that use it, first traced, then from memory. */
+/** The test for one kanji, once it's been practised: written from memory in words that use it. */
 export function drillFor(c: string, rng = Math.random): WriteCard[] {
   const words = shuffle(wordsWith(c), rng).slice(0, 3);
-  const cards = words.map((w, i) => cardFor(w, i === 0, c));
+  const cards = words.map((w) => cardFor(w, false, c));
   if (cards.length === 1) cards.push(cardFor(words[0]!, false, c));
   return cards;
 }

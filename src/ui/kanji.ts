@@ -107,7 +107,13 @@ function detail(c: string): string {
     <section class="card kanji-detail">
       <div class="kanji-hero" lang="ja">${orderDiagram(c)}</div>
       <p class="kanji-count"><b lang="ja">${c}</b> ${plural(n, 'stroke')} · start at the dot, finish at the arrow</p>
-      <div class="row center"><button class="btn" data-a="kanjiPlay" data-v="${c}">${icon('next')} Play</button><button class="btn gold" data-a="kanjiDrill" data-v="${c}">Practice writing it</button></div>
+      <div class="row center"><button class="btn" data-a="kanjiPlay" data-v="${c}">${icon('next')} Play</button><button class="btn gold" data-a="kanjiDrill" data-v="${c}">Test me</button></div>
+    </section>
+    <section class="card kanji-practice"><h3>Practice</h3>
+      <p class="muted">Write it as many times as you like. The gold dot shows where the next stroke starts. Nothing here is scored; tap Test me when you’re ready.</p>
+      <div class="pad practice-pad">${practicePad(c)}</div>
+      <p class="prompt write-status practice-status" role="status">${practiceStatus(c)}</p>
+      <div class="row center"><button class="btn" data-a="practiceTemplate" aria-pressed="${practice.template}">${practice.template ? 'Hide' : 'Show'} template</button><button class="btn" data-a="practiceHint">Hint</button><button class="btn" data-a="practiceClear">Clear</button></div>
     </section>
     <section class="card"><h3>Stroke by stroke</h3><div class="kanji-steps">${Array.from({ length: n }, (_, k) => stepDiagram(c, k)).join('')}</div></section>
     <section class="card"><h3>Words with ${c}</h3><ul class="kanji-words">${words
@@ -141,6 +147,103 @@ Object.assign(actions, {
     playing = setTimeout(() => {
       if (document.contains(hero)) hero.innerHTML = orderDiagram(c);
     }, strokes[c]!.length * 600 + 1200);
+  },
+} satisfies typeof actions);
+
+// --- Free practice on the stroke order page: as many times as you like, nothing scored ---
+
+const practice = { c: '', ink: [] as Pt[][], misses: 0, hint: false, note: '', times: 0, busy: false, template: true };
+/** Starts over when another kanji is opened; the template choice stays. */
+const practiceFor = (c: string) => {
+  if (practice.c !== c) Object.assign(practice, { c, ink: [], misses: 0, hint: false, note: '', times: 0, busy: false });
+  return practice;
+};
+
+function practicePad(c: string): string {
+  const p = practiceFor(c);
+  const all = strokes![c]!;
+  const next = p.ink.length;
+  const [sx, sy] = next < all.length ? modelOf(c)[next]![0]! : [0, 0];
+  return `<svg class="pad-svg" ${SVG} role="img" aria-label="Practice pad for ${c}">
+    <path class="pad-grid" d="M54.5 0V109M0 54.5H109"/>
+    ${p.template ? `<g class="pad-guide">${all.map(([d]) => `<path d="${d}"/>`).join('')}</g>` : ''}
+    <g class="pad-hint">${p.hint ? hintStroke(c, next) : p.template && next < all.length ? `<circle cx="${f(sx)}" cy="${f(sy)}" r="3.2" class="start next"/>` : ''}</g>
+    <g class="pad-ink">${p.ink.map((pts) => `<path d="${line(pts)}"/>`).join('')}</g></svg>`;
+}
+
+function practiceStatus(c: string): string {
+  const p = practiceFor(c);
+  if (p.note) return p.note;
+  const n = strokes![c]!.length;
+  const done = p.times ? `Written ${plural(p.times, 'time')} · ` : '';
+  return `${done}Stroke ${Math.min(p.ink.length + 1, n)} of ${n}`;
+}
+
+/** Redraws just the pad and its line, so the page doesn't jump. */
+function redrawPractice() {
+  const pad = document.querySelector<HTMLElement>('.practice-pad');
+  if (!pad || !strokes) return;
+  pad.classList.remove('is-complete');
+  pad.innerHTML = practicePad(practice.c);
+  document.querySelector('.practice-status')!.textContent = practiceStatus(practice.c);
+  attachPad(pad.querySelector('svg')!, () => !practice.busy, practiceStroke);
+}
+
+function practiceStroke(pts: Pt[], path: SVGPathElement) {
+  const p = practice;
+  const model = modelOf(p.c);
+  const verdict = judgeStroke(pts, model, p.ink.length);
+  if (!verdict.ok) {
+    path.classList.add('miss');
+    setTimeout(() => path.remove(), 450);
+    p.misses++;
+    p.note = verdict.backwards ? 'Right stroke, but start from the other end' : 'Not quite: try that stroke again';
+    if (p.misses >= 2) p.hint = true;
+    if (p.hint) document.querySelector('.practice-pad .pad-hint')!.innerHTML = hintStroke(p.c, p.ink.length);
+    document.querySelector('.practice-status')!.textContent = p.note;
+    return;
+  }
+  p.ink.push(pts);
+  Object.assign(p, { misses: 0, hint: false, note: '' });
+  if (p.ink.length < model.length) return redrawPractice();
+  // The whole kanji: show it in teal, then a clean pad for another go.
+  p.times++;
+  p.busy = true;
+  document.querySelector('.practice-pad')!.classList.add('is-complete');
+  document.querySelector('.practice-pad .pad-hint')!.innerHTML = '';
+  document.querySelector('.practice-status')!.textContent = `Well done · written ${plural(p.times, 'time')}`;
+  const c = p.c;
+  setTimeout(() => {
+    if (practice.c !== c) return;
+    Object.assign(practice, { ink: [], busy: false });
+    redrawPractice();
+  }, 900);
+}
+
+/** After the Kanji page draws: the practice pad takes strokes. */
+export function afterKanjiDraw() {
+  if (document.querySelector('.practice-pad')) redrawPractice();
+}
+
+Object.assign(actions, {
+  practiceTemplate: () => {
+    practice.template = !practice.template;
+    const b = document.querySelector<HTMLElement>('[data-a=practiceTemplate]');
+    if (b) {
+      b.textContent = `${practice.template ? 'Hide' : 'Show'} template`;
+      b.setAttribute('aria-pressed', String(practice.template));
+    }
+    redrawPractice();
+  },
+  practiceHint: () => {
+    if (practice.busy) return;
+    practice.hint = true;
+    redrawPractice();
+  },
+  practiceClear: () => {
+    if (practice.busy) return;
+    Object.assign(practice, { ink: [], misses: 0, hint: false, note: '' });
+    redrawPractice();
   },
 } satisfies typeof actions);
 
@@ -317,7 +420,11 @@ function showHint() {
 export function afterWriteDraw() {
   document.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });
   const svg = document.querySelector<SVGSVGElement>('.pad-svg');
-  if (!svg) return;
+  if (svg) attachPad(svg, () => !!w && !w.busy && !w.done, strokeDrawn);
+}
+
+/** Lets a pad take one stroke at a time (one finger, or the mouse), handing each to `drawn` when lifted. */
+function attachPad(svg: SVGSVGElement, canDraw: () => boolean, drawn: (pts: Pt[], path: SVGPathElement) => void) {
   let id: number | null = null;
   let pts: Pt[] = [];
   let path: SVGPathElement | null = null;
@@ -326,7 +433,7 @@ export function afterWriteDraw() {
     return [((e.clientX - box.left) / box.width) * 109, ((e.clientY - box.top) / box.height) * 109];
   };
   svg.addEventListener('pointerdown', (e) => {
-    if (id !== null || !w || w.busy || w.done || e.button > 0) return;
+    if (id !== null || !canDraw() || e.button > 0) return;
     e.preventDefault();
     id = e.pointerId;
     svg.setPointerCapture(id);
@@ -343,7 +450,8 @@ export function afterWriteDraw() {
   svg.addEventListener('pointerup', (e) => {
     if (e.pointerId !== id) return;
     id = null;
-    if (w && !w.done && !w.busy) strokeDrawn(pts, path!);
+    if (canDraw()) drawn(pts, path!);
+    else path!.remove();
   });
   svg.addEventListener('pointercancel', (e) => {
     if (e.pointerId !== id) return;
