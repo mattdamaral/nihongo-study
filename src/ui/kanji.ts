@@ -6,7 +6,7 @@ import { ruby, spokenToken, wordKana } from '../core/jp';
 import { shuffle } from '../core/quiz';
 import { kanaKey, type KanaWriteCard } from '../core/kana';
 import { answerKana, answerKanji, isLearned, practiseKanji } from '../core/state';
-import { inScript, nameOf, romajiOf, toHiragana, toKatakana } from '../data/kana';
+import { inScript, KANA_CHARS, nameOf, romajiOf, toHiragana, toKatakana } from '../data/kana';
 import { judgeStroke, pathPoints, type Pt } from '../core/strokes';
 import { DECKS, WORDS, type DeckId } from '../data/words';
 import { actions, go, icon, plural, refresh, route, save, state, waves } from './app';
@@ -127,7 +127,7 @@ export function strokePage(c: string): string {
       <p class="kanji-count"><b lang="ja">${c}</b>${name} · ${plural(n, 'stroke')} · start at the dot, finish at the arrow</p>
       <div class="row center">${kanjiPage ? '' : speakButton(c)}<button class="btn" data-a="kanjiPlay" data-v="${c}">${icon('next')} Play</button>${test ? `<button class="btn gold" data-a="kanjiDrill" data-v="${c}">Test me</button>` : ''}</div>
     </section>
-    <section class="card kanji-practice"><h3>Practice</h3>
+    <section class="card kanji-practice">${kanjiPage ? '<h3>Practice</h3>' : kanaSteps(c)}
       <p class="muted">Write it as many times as you like. The gold dot shows where the next stroke starts. Nothing here is scored${test ? "; tap Test me when you’re ready" : ""}.</p>
       <div class="pad practice-pad">${practicePad(c)}</div>
       <p class="prompt write-status practice-status" role="status">${practiceStatus(c)}</p>
@@ -141,6 +141,19 @@ const wordsCard = (c: string) =>
   `<section class="card"><h3>Words with ${c}</h3><ul class="kanji-words">${wordsWith(c)
     .map((w) => `<li><button data-a="word" data-v="${w.id}">${wordBlock(w)}<span>${w.en}</span>${isLearned(state, w) ? icon('check') : ''}</button></li>`)
     .join('')}</ul></section>`;
+
+/** Previous and next letter in chart order, in the same script, going round at the ends. */
+function kanaSteps(k: string): string {
+  const same = [...KANA_CHARS].filter((x) => (toHiragana(x) === x) === (toHiragana(k) === k));
+  const at = same.indexOf(k);
+  const [prev, next] = [same.at(at - 1)!, same[(at + 1) % same.length]!];
+  const step = (to: string, dir: 'back' | 'next', label: string) =>
+    `<button class="btn kana-step-btn" data-a="kanaStep" data-v="${to}" aria-label="${label}: ${to}, ${nameOf(to)}">${dir === 'back' ? icon('back') : ''}<span lang="ja">${to}</span>${dir === 'next' ? icon('next') : ''}</button>`;
+  return `<div class="kana-steps">${step(prev, 'back', 'Previous')}<h3>Practice</h3>${step(next, 'next', 'Next')}</div>`;
+}
+
+/** Where the practice card sat on screen before stepping to another letter, to keep it there. */
+let keepPracticeAt: number | null = null;
 
 /** The same letter in the other script. */
 function twinCard(k: string): string {
@@ -265,9 +278,21 @@ function practiceStroke(pts: Pt[], path: SVGPathElement) {
 /** After the Kanji page draws: the practice pad takes strokes. */
 export function afterKanjiDraw() {
   if (document.querySelector('.practice-pad')) redrawPractice();
+  if (keepPracticeAt === null) return;
+  const at = keepPracticeAt;
+  keepPracticeAt = null;
+  // After the page has drawn and gone back to the top (see main.ts).
+  requestAnimationFrame(() => {
+    const card = document.querySelector('.kanji-practice');
+    if (card) window.scrollBy(0, card.getBoundingClientRect().top - at);
+  });
 }
 
 Object.assign(actions, {
+  kanaStep: (k: string) => {
+    keepPracticeAt = document.querySelector('.kanji-practice')?.getBoundingClientRect().top ?? null;
+    go(`kana/${encodeURIComponent(k)}`, true);
+  },
   practiceTemplate: () => {
     practice.template = !practice.template;
     const b = document.querySelector<HTMLElement>('[data-a=practiceTemplate]');

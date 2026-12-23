@@ -198,6 +198,10 @@ a.kana-cell:hover { border-color: var(--teal); }
 .kana-small a { font-size: 1.3rem; padding: 0 6px; text-decoration: none; }
 .kana-name { color: var(--muted); }
 .kana-twin { width: 64px; justify-self: start; }
+.kana-steps { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; width: 100%; }
+.kana-steps h3 { margin: 0; }
+.kana-step-btn { gap: 6px; min-width: 72px; padding-inline: 12px; }
+.kana-step-btn span { font-size: 1.25rem; line-height: 1; }
 .kana-cell b { font-size: 1.45rem; font-weight: 500; line-height: 1.2; }
 .kana-cell small { color: var(--muted); font-size: 0.75rem; }
 .kana-cell.empty { border: 0; background: none; }
